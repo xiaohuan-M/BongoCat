@@ -28,6 +28,7 @@
       <button data-style="paper"><svg class="icon"><use href="#i-pen"/></svg>2D</button>
       <button data-style="volume"><svg class="icon"><use href="#i-cube"/></svg>Pawside 3D</button>
       <button data-style="pixel"><svg class="icon"><use href="#i-pixel"/></svg>像素风</button>
+      <button id="star-switch" aria-pressed="false" title="体验星落，保留原角色设置">✦ 星落<span>3D</span></button>
     </div>
   </div>
   <div class="work-grid">
@@ -44,6 +45,23 @@
         <details><summary>更多动作与试打</summary><div class="action-row more"><button data-act="reference">键鼠回放</button><button data-act="tempo">节奏对照</button><button data-act="hands">键鼠合奏</button><button data-act="slow">慢敲</button><button data-act="steady">连打</button><button data-act="fast">快敲</button></div><div class="trial"><input id="try-text" placeholder="在这里试打" aria-label="普通试打" autocomplete="off"><input id="try-private" type="password" placeholder="隐私试打 · 它会捂眼" aria-label="隐私试打" autocomplete="off"></div></details>
       </section>
     </section>
+    <aside class="star-card" aria-label="星落互动">
+      <div class="panel-heading"><h3>星落</h3><span>缅因猫 · 3D</span></div>
+      <p>按下回车，看看它能不能接住星星。快打后停一停，它也可能自己去追。</p>
+      <div class="star-coats" role="group" aria-label="星落毛色">
+        <button data-star-coat="0" aria-pressed="true">银雪</button>
+        <button data-star-coat="1" aria-pressed="false">奶橘</button>
+        <button data-star-coat="2" aria-pressed="false">蓝莓</button>
+      </div>
+      <div class="action-row">
+        <button data-star-act="chase">✦ 追星</button>
+        <button data-star-act="pat">摸摸头</button>
+        <button data-star-act="visit">碰鼻子</button>
+        <button data-star-act="sneeze">打喷嚏</button>
+      </div>
+      <button id="star-cinema" class="primary wide" aria-haspopup="dialog" hidden>打开沉浸体验</button>
+      <button id="star-back" class="outline wide">返回原角色</button>
+    </aside>
     <aside class="inspector" aria-label="角色设置">
       <nav class="pane-tabs" aria-label="工作室工具"><button data-pane="presets"><svg class="icon"><use href="#i-paw"/></svg>选同桌</button><button data-pane="edit"><svg class="icon"><use href="#i-knobs"/></svg>捏脸</button><button data-pane="collection"><svg class="icon"><use href="#i-heart"/></svg>收藏</button></nav>
       <section data-panel="presets"><div class="panel-heading"><h3 id="catalog-title">角色图鉴</h3><span id="catalog-count">10 位同桌</span></div><p class="fixed-art" id="fixed-art" hidden>银虎斑缅因 · 旧版 2D 原图</p><div id="look-presets"></div><button id="quick-edit" class="primary wide with-icon"><svg class="icon"><use href="#i-knobs"/></svg>捏捏这张脸</button></section>
@@ -64,6 +82,9 @@
   </div>
   <div id="fail" role="alert" hidden></div>
 </main>
-<nav class="mini-bar" aria-label="桌宠控制"><span class="drag-handle">爪边 ⠿</span><button id="mode-next">换画风</button><button id="switch">换同桌</button><button id="studio">工作室</button><button id="system">跟随系统键鼠</button><button id="quit" title="退出">×</button></nav>
-<script src="vendor/three.min.js"></script><script src="motion.js"></script><script src="frame-loop.js"></script><script src="reference.js"></script><script src="looks.js"></script><script src="scene.js"></script><script src="illustration.js"></script><script src="assets/maine-coon-image.js"></script><script src="legacy-2d.js"></script><script src="pixel.js"></script><script src="drawing.js"></script><script src="studio.js"></script>
+<dialog id="star-theater" aria-label="星落沉浸体验">
+  <form method="dialog"><strong>星落</strong><button class="outline" autofocus>返回工作室 ×</button></form>
+</dialog>
+<nav class="mini-bar" aria-label="桌宠控制"><span class="drag-handle">爪边 ⠿</span><button id="star-mini" aria-pressed="false" title="切换星落">✦ 星落</button><button id="mode-next">换画风</button><button id="switch">换同桌</button><button id="studio">工作室</button><button id="system">跟随系统键鼠</button><button id="quit" title="退出">×</button></nav>
+<script src="vendor/three.min.js"></script><script src="motion.js"></script><script src="frame-loop.js"></script><script src="reference.js"></script><script src="looks.js"></script><script src="scene.js"></script><script src="illustration.js"></script><script src="assets/maine-coon-image.js"></script><script src="legacy-2d.js"></script><script src="pixel.js"></script><script src="drawing.js"></script><script src="star/paint.js"></script><script src="star/pet.js"></script><script src="star/webgl.js"></script><script src="star/studio-view.js"></script><script src="studio.js"></script>
 </body></html>

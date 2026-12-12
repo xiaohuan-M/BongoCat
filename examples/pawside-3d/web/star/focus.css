@@ -1,0 +1,124 @@
+/* Pawside timer. The host is an empty sibling of header, outside .tools. */
+.ps-focus {
+  --fc-left: var(--s, 20px);
+  --fc-top: calc(max(22px, env(safe-area-inset-top)) + 58px);
+  --fc-size: 38px;
+  position: fixed;
+  top: var(--fc-top);
+  left: var(--fc-left);
+  z-index: 8;
+  color: var(--ink, #342e38);
+  font: 14px/1.4 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+  text-align: left;
+}
+.ps-focus button {
+  padding: 0;
+  font: inherit;
+  font-weight: 630;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 30px;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.ps-focus button:focus-visible { outline: 3px solid #eb902b; outline-offset: 2px; }
+.ps-focus .ps-focus-trigger, .ps-focus-panel, .ps-focus-toast {
+  background: var(--paper, #fffbedf7);
+  border: 1px solid var(--light, #fff8df);
+  box-shadow: var(--shade, 0 4px 14px #76422f16);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+}
+.ps-focus .ps-focus-trigger {
+  gap: 7px;
+  font-size: 13px;
+  width: 96px;
+  height: var(--fc-size);
+  color: var(--teal, #116561);
+}
+.ps-focus .ps-focus-trigger[aria-expanded="true"] { color: #fff7de; background: #145d56; }
+.ps-focus-trigger svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.95; stroke-linecap: round; }
+.ps-focus-base { opacity: .16; }
+.ps-focus-ring { stroke-width: 2.2; }
+.ps-focus-bars, .ps-focus-tick,
+.ps-focus:is([data-phase="paused"],[data-phase="done"]) .ps-focus-hand { display: none; }
+.ps-focus[data-phase="paused"] .ps-focus-bars,
+.ps-focus[data-phase="done"] .ps-focus-tick { display: block; }
+.ps-focus[data-phase="done"] .ps-focus-ring { stroke: #ffc353; stroke-dashoffset: 0; }
+.ps-focus-panel, .ps-focus-toast {
+  position: absolute;
+  top: calc(var(--fc-size) + 9px);
+  left: 0;
+  width: min(258px, calc(100vw - var(--fc-left) * 2));
+  border-radius: 22px;
+  padding: 13px 17px 17px;
+}
+.ps-focus-panel {
+  max-height: calc(100vh - var(--fc-top) - var(--fc-size) - 20px);
+  max-height: calc(100dvh - var(--fc-top) - var(--fc-size) - 20px - env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.ps-focus-row, .ps-focus-actions, .ps-focus-today, .ps-focus-choices {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ps-focus-row { justify-content: space-between; font-size: 15px; }
+.ps-focus .ps-focus-close { width: 34px; height: 34px; margin-right: -7px; }
+.ps-focus-close svg { width: 18px; height: 18px; }
+.ps-focus-today, .ps-focus-note { color: var(--sub, #714d34); font-size: 12px; }
+.ps-focus-today svg { width: 14px; height: 14px; fill: #ffce5b; stroke: #c87c15; stroke-width: 1.2; }
+.ps-focus-time {
+  margin: 12px 0;
+  text-align: center;
+  font-size: 39px;
+  font-weight: 710;
+  letter-spacing: -.035em;
+  color: var(--teal, #116561);
+  line-height: 1.25;
+}
+.ps-focus[data-phase="done"] .ps-focus-time { font-size: 24px; letter-spacing: 0; }
+.ps-focus-track, .ps-focus .ps-focus-stop, .ps-focus-choices button { background: var(--hover, #17514d14); }
+.ps-focus-track { height: 5px; border-radius: 9px; overflow: hidden; }
+.ps-focus-track div { height: 100%; transform-origin: left; border-radius: 9px; background: var(--teal, #116561); }
+.ps-focus-choices button, .ps-focus-actions button { flex: 1; min-height: 36px; }
+.ps-focus-choices button[aria-pressed="true"] { background: #ffd273; color: #482e18; }
+.ps-focus-note { text-align: center; margin: 8px 0 13px; }
+.ps-focus-actions button { min-height: 39px; }
+.ps-focus .ps-focus-start { background: #155c58; color: #fffbe6; }
+.ps-focus-toast { width: max-content; max-width: calc(100vw - var(--fc-left) * 2); font-size: 13px; padding: 11px 15px; pointer-events: none; }
+.ps-focus-toast:empty, .ps-focus [hidden],
+.ps-focus[data-phase="idle"] :is(.ps-focus-stop, .ps-focus-track),
+.ps-focus:not([data-phase="idle"]) .ps-focus-choices { display: none; }
+@media (hover: hover) {
+  .ps-focus button:hover { filter: brightness(.95); }
+  .ps-focus-close:hover { background: var(--hover, #17514d14); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ps-focus-track div { transition: transform .32s linear; }
+  .ps-focus-ring { transition: stroke-dashoffset .32s linear; }
+  .ps-focus-panel:not([hidden]), .ps-focus-toast:not(:empty) { animation: ps-focus-in .18s ease-out; }
+  @keyframes ps-focus-in { from { opacity: 0; transform: translateY(-5px); } }
+}
+@media (max-width: 610px), (max-height: 520px) {
+  .ps-focus { --fc-top: calc(max(14px, env(safe-area-inset-top)) + 47px); --fc-size: 34px; }
+  .ps-focus .ps-focus-trigger { width: 86px; gap: 5px; font-size: 12px; }
+  .ps-focus-trigger svg { width: 18px; height: 18px; }
+}
+@media (max-height: 510px) and (orientation: landscape) {
+  .ps-focus { --fc-top: calc(max(14px, env(safe-area-inset-top)) + 31px); }
+  .ps-focus-panel {
+    top: 0;
+    left: 94px;
+    width: min(258px, calc(100vw - var(--fc-left) * 2 - 94px));
+    max-height: calc(100vh - var(--fc-top) - 10px);
+  }
+}

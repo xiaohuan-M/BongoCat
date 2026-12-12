@@ -223,3 +223,53 @@ html:has(body.desk), body.desk { background: transparent !important; overflow: h
 }
 
 .fixed-art { margin: 0; padding: 9px 10px; background: var(--yellow); border: 1.5px solid var(--ink); font-size: 13px; }
+
+/* Star is an optional character. The editor's saved appearance stays intact. */
+#star-switch:not([aria-pressed=true]) { background: var(--yellow); }
+#star-switch:hover { color: var(--ink); background: var(--orange); }
+.star-card { display: none; }
+.star-active:not(.desk,.focus) .star-card {
+  display: block; background: var(--cream); border: var(--line); box-shadow: var(--shadow); padding: 15px;
+}
+.star-active .inspector { display: none; }
+.star-card p { margin: 9px 0 15px; color: var(--muted); line-height: 1.7; font-size: 13px; }
+.star-card .wide { margin-top: 12px; }
+.star-card .action-row button { flex: 1; }
+.star-coats { display: flex; gap: 5px; margin-bottom: 14px; }
+.star-coats button {
+  display: flex; align-items: center; justify-content: center; flex: 1; gap: 6px; padding: 7px 3px;
+  font-size: 12px; font-weight: 700; background: var(--paper); border: 1.5px solid var(--ink);
+}
+.star-coats button::before {
+  content: ""; background: #adb7c3; border: 1px solid var(--ink); border-radius: 50%; width: 15px; height: 15px;
+}
+.star-coats button[data-star-coat="1"]::before { background: #f2b578; }
+.star-coats button[data-star-coat="2"]::before { background: #a09cd1; }
+.star-coats button[aria-pressed=true], #star-mini[aria-pressed=true] { background: var(--yellow); }
+.star-coats button:hover { background: var(--green); }
+#star-theater {
+  width: min(1180px, 96vw); height: min(900px, 95dvh); padding: 0;
+  background: var(--cream); border: var(--line); color: var(--ink); box-shadow: var(--shadow);
+}
+#star-theater[open] { display: flex; flex-direction: column; overflow: hidden; }
+#star-theater::backdrop { background: #161409aa; }
+#star-theater form { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px; border-bottom: var(--line); }
+#star-theater iframe { width: 100%; flex: 1; min-height: 0; border: 0; }
+html:has(#star-theater[open]) { overflow: hidden; }
+@media (max-width: 420px) {
+  .styles { width: 100%; }
+  .styles button { flex: auto; justify-content: center; white-space: nowrap; padding-inline: 4px; gap: 3px; }
+  .mini-bar button, .drag-handle { padding-inline: 3px; }
+}
+@media (max-width: 359px) {
+  .styles .icon { display: none; }
+  .styles button { font-size: 12px; }
+}
+#star-switch span { font: 700 10px/1 var(--mono); border: 1px solid currentColor; padding: 2px; }
+@media (max-width: 740px) {
+  .star-active:not(.desk,.focus) .stage { height: clamp(332px, 91vw, 448px); }
+  .star-active:not(.desk,.focus) #scene { inset: 36px 0 29px; }
+  .star-active .identity #pet-breed { display: none; }
+  .star-active .identity h2 { font-size: 19px; }
+}
+@media (max-width: 390px) { #star-switch span { display: none; } }

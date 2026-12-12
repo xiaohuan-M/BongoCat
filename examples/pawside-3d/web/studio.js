@@ -73,6 +73,12 @@
   };
   const view = new PawDrawing.StudioView($('#flat-canvas'), $('#volume-canvas'));
   const motion = new Motion();
+  let star = null;
+  const stage = () => star || view;
+  const theater = $('#star-theater');
+  // Offline builds package the second page in an inert template.
+  const cinemaBundle = $('#pawside-embedded-star');
+  $('#star-cinema').hidden = (!document.currentScript?.src && !cinemaBundle) || !theater.showModal;
   let id = 'ink',
     activeScript = null,
     scheduled = [],
@@ -89,7 +95,7 @@
   const covered = () => domCover || remoteCover;
   const frames = PawFrames.createFrameLoop(
     () => advance(clock()),
-    () => activeScript ? 0 : motion.idleFrameRate(clock())
+    () => activeScript || (star && clock() < star.busyUntil) ? 0 : motion.idleFrameRate(clock())
   );
   function now() {
     return review ? motion.t : clock();
@@ -101,6 +107,7 @@
     mousePointer = null;
     rubPointer = null;
     motion.reset(t);
+    star?.reset(t);
     if (covered()) motion.setPrivacy(true, t);
     frames.wake();
   }
@@ -134,14 +141,20 @@
   }
   function applyTemper() {
     const profile=temperaments[view.mode==='paper'?'calm':drafts[id].temperament];
-    motion.profile=view.mode==='paper'?'chestnut':id;
-    motion.sleepAfter=profile.sleepAfter;
+    motion.profile=star || view.mode==='paper'?'chestnut':id;
+    motion.sleepAfter=star ? 13 : profile.sleepAfter;
     motion.greetingDuration=profile.greeting;
     motion.nuzzleDuration=profile.nuzzle;
     $('#temper').value=drafts[id].temperament;
   }
   function basis() {return preset.find(p=>p.key===drafts[id].preset);}
   function syncIdentity() {
+    if (star) {
+      $('#english').textContent = '星落';
+      $('#base-label').textContent = 'PAWSIDE 3D';
+      $('#pet-breed').textContent = '缅因 · ' + ['银雪','奶橘','蓝莓'][star.pet.coat];
+      return;
+    }
     if (view.mode==='paper') {
       $('#english').textContent=Paw2D.pet.name;
       $('#base-label').textContent='2D';
@@ -156,7 +169,7 @@
   function resize() {
     const r = canvas.getBoundingClientRect();
     if (r.width && r.height) {
-      view.resize(Math.round(r.width), Math.round(r.height));
+      stage().resize(Math.round(r.width), Math.round(r.height));
       frames.wake();
     }
   }
@@ -281,6 +294,7 @@
     if (action === 'tempo') $('[data-act=tempo]').textContent = '■ 停止对照';
   }
   function advance(t) {
+    if (theater.open) return;
     while (scheduled.length && scheduled[0][0] <= t) {
       const [at, op, code] = scheduled.shift();
       if (op === 'down') motion.down(code, at);
@@ -290,11 +304,15 @@
       else if (op === 'buttons') motion.setButtons(code, at);
       else if (op === 'wheel') motion.scroll(code, at);
       else if (op === 'hello') motion.greet(at);
-      else stop();
+      else {
+        // A completed rehearsal must not leave synthetic holds on the live pet.
+        if (['reference', 'tempo', 'demo'].includes(activeScript)) reset(t);
+        stop();
+      }
     }
     const liveHold = !document.hidden && !covered() && (physical.size > 0 || heldPointer.size > 0 || mousePointer !== null);
     motion.step(t, liveHold);
-    view.render(motion, t);
+    stage().render(motion, t);
     if (motion.mode !== lastLabel) {
       $('#state').textContent = states[motion.mode];
       $('#state').classList.toggle('hot', motion.mode === 'rage');
@@ -317,7 +335,9 @@
     interrupt(t);
     if (down) {
       physical.add(code);
+      const fresh = !repeat && !motion.held.has(code);
       motion.down(code, t, repeat);
+      if (fresh) star?.key(code, t);
     } else {
       physical.delete(code);
       if (![...heldPointer.values()].includes(code)) motion.up(code, t);
@@ -326,6 +346,7 @@
   }
   let systemOn = false;
   function applyCover() {
+    if (covered() && theater.open) theater.close();
     if (motion.privacy === covered()) return;
     stop();
     reset();
@@ -365,7 +386,7 @@
       input.value = '';
     });
   window.addEventListener('keydown', (e) => {
-    if (syncLocalCover(e) || covered()) return;
+    if (theater.open || syncLocalCover(e) || covered()) return;
     if (e.key === 'Escape' && document.body.classList.contains('focus')) {
       focus(false);
       return;
@@ -393,7 +414,7 @@
       desktop.local({ type: 'down', code: e.code, repeat: e.repeat });
   });
   window.addEventListener('keyup', (e) => {
-    if (syncLocalCover(e) || covered() || !physical.has(e.code)) return;
+    if (theater.open || syncLocalCover(e) || covered() || !physical.has(e.code)) return;
     key(e.code, false, false, clock());
     if (desktop && !desk) desktop.local({ type: 'up', code: e.code });
   });
@@ -418,22 +439,28 @@
     ];
   }
   canvas.addEventListener('pointerdown', (e) => {
+    if (theater.open) return;
     const t = clock();
     interrupt(t);
     canvas.focus();
+    if (covered()) return;
     const [x, y] = point(e);
-    const hit = view.hit(x, y);
+    const hit = stage().hit(x, y);
     if (e.button === 0 && layout.has(hit)) {
+      const fresh = !motion.held.has(hit);
       motion.down(hit, t);
+      if (fresh) star?.key(hit, t);
       heldPointer.set(e.pointerId, hit);
       canvas.setPointerCapture(e.pointerId);
     } else if (e.button === 0 && hit === 'head' && rubPointer === null) {
       rubPointer = e.pointerId;
       motion.beginPetting([x, y], t);
+      star?.act('pat', t, x);
       canvas.setPointerCapture(e.pointerId);
     } else if (!systemOn && hit === 'mouse' && mousePointer === null) {
       mousePointer = e.pointerId;
       canvas.setPointerCapture(e.pointerId);
+      star?.cancel(t);
       motion.moveMouse(x, y, t, true);
       motion.setButtons(e.buttons, t);
       e.preventDefault();
@@ -460,9 +487,13 @@
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture'])
     canvas.addEventListener(ev, lift);
   canvas.addEventListener('pointermove', (e) => {
+    if (theater.open || covered()) return;
     const pt = point(e), t = clock();
     if (e.pointerId === rubPointer) {
-      if (motion.trackPetting(pt, view.hit(...pt) === 'head', t)) frames.wake();
+      if (motion.trackPetting(pt, stage().hit(...pt) === 'head', t)) {
+        star?.act('pat', t, pt[0]);
+        frames.wake();
+      }
       return;
     }
     if (activeScript || systemOn) return;
@@ -481,7 +512,7 @@
     'wheel',
     (e) => {
       if (
-        systemOn ||
+        theater.open || covered() || systemOn ||
         e.ctrlKey ||
         !e.deltaY ||
         Math.abs(e.deltaX) > Math.abs(e.deltaY)
@@ -530,10 +561,10 @@
   }
   $('#focus').onclick = () => focus(!document.body.classList.contains('focus'));
   function inspect(angle) {
-    view.inspect(angle);
-    $('#peek-face').textContent=view.inspection==='desk'?'看正脸':'看全身';
+    stage().inspect(angle);
+    $('#peek-face').textContent=stage().inspection==='desk'?'看正脸':'看全身';
     for (const button of $$('[data-view]'))
-      button.setAttribute('aria-pressed', String(button.dataset.view === view.inspection));
+      button.setAttribute('aria-pressed', String(button.dataset.view === stage().inspection));
   }
   for (const button of $$('[data-view]'))
     button.onclick = () => {
@@ -607,18 +638,111 @@
     if(tab.dataset.pane==='edit' && view.mode==='paper' && !style('volume')) style('pixel');
     pane(tab.dataset.pane);
   };
-  $('#open-collection').onclick=()=>{pane('collection');$('#skin-name').focus();};
+  $('#open-collection').onclick=()=>{if(star)toggleStar(false);pane('collection');$('#skin-name').focus();};
   $('#quick-edit').onclick=()=>{
     if(view.mode==='paper' && !style('volume')) style('pixel');
     pane('edit');inspect('face');advance(now());
     if(matchMedia('(max-width:740px)').matches)document.querySelector('.work-grid').scrollIntoView();
   };
-  $('#peek-face').onclick=()=>{inspect(view.inspection==='desk'?'face':'desk');advance(now());};
+  $('#peek-face').onclick=()=>{inspect(stage().inspection==='desk'?'face':'desk');advance(now());};
   pane('presets');
   for(const [key,profile] of Object.entries(temperaments))
     $('#temper').add(new Option(profile.label,key));
   $('#temper').onchange=(e)=>{drafts[id].temperament=e.target.value;applyTemper();writeLooks();};
+  function setCoat(index, persist = true) {
+    if (!star) return;
+    star.pet.coat = [0,1,2].includes(index) ? index : 0;
+    for (const b of $$('[data-star-coat]'))
+      b.setAttribute('aria-pressed', String(Number(b.dataset.starCoat) === star.pet.coat));
+    if (persist) store('starCoat', star.pet.coat);
+    syncIdentity();
+    frames.wake();
+  }
+  function starFailure() {
+    if (star) toggleStar(false, false);
+    $('#fail').hidden = false;
+    $('#fail').textContent = '星落需要 WebGL 2，已保留原角色。请开启硬件加速后重试。';
+  }
+  function toggleStar(on, persist = true) {
+    if (Boolean(star) === on) return;
+    if (on) {
+      try { star = new StarStudioView(motion, starFailure); }
+      catch (error) { console.warn(error); starFailure(); return; }
+      canvas.append(star.surface);
+      setCoat(get('starCoat', 0), false);
+      pane('presets');
+    } else {
+      if (theater.open) theater.close();
+      star.dispose();
+      star = null;
+    }
+    stop();
+    reset();
+    document.body.classList.toggle('star-active', on);
+    $('#flat-canvas').hidden = on || view.mode === 'volume';
+    $('#volume-canvas').hidden = on || view.mode !== 'volume';
+    for (const b of $$('#star-switch,#star-mini')) b.setAttribute('aria-pressed', String(on));
+    $('#star-mini').textContent = on ? '✦ 返回' : '✦ 星落';
+    $('#switch').textContent = on ? '换毛色' : '换同桌';
+    for (const b of $$('[data-style]'))
+      b.setAttribute('aria-pressed', String(!on && view.mode === b.dataset.style));
+    for (const b of $$('[data-view=angle],[data-view=profile]')) b.hidden = !on && view.mode !== 'volume';
+    $('#fail').hidden = true;
+    applyTemper();
+    syncIdentity();
+    inspect(stage().inspection);
+    resize();
+    advance(now());
+    if (persist) store('starActive', on);
+  }
+  for (const b of $$('#star-switch,#star-back,#star-mini')) b.onclick = () => {
+    toggleStar(!star);
+    canvas.focus({ preventScroll: true });
+  };
+  for (const b of $$('[data-star-coat]')) b.onclick = () => {
+    setCoat(Number(b.dataset.starCoat));
+    canvas.focus({ preventScroll: true });
+  };
+  for (const b of $$('[data-star-act]')) b.onclick = () => {
+    if (!star || covered()) return;
+    const t = now();
+    interrupt(t);
+    inspect('desk');
+    if (b.dataset.starAct === 'chase' && !motion.held.has('Enter')) {
+      motion.down('Enter', t);
+      motion.up('Enter', t + .07);
+    }
+    star.act(b.dataset.starAct, t);
+    frames.wake();
+    canvas.focus({ preventScroll: true });
+  };
+  $('#star-cinema').onclick = () => {
+    if (!star || covered() || theater.open || theater.querySelector('iframe')) return;
+    stop();
+    reset();
+    const frame = document.createElement('iframe');
+    frame.title = '星落 · 沉浸互动';
+    if (cinemaBundle) {
+      const bytes = Uint8Array.from(atob(cinemaBundle.textContent), c => c.charCodeAt(0));
+      frame.srcdoc = new TextDecoder().decode(bytes);
+    } else frame.src = 'star/index.html';
+    frame.addEventListener('load', () => {
+      if (theater.open && !covered()) frame.focus({preventScroll:true});
+    }, {once:true});
+    theater.append(frame);
+    theater.showModal();
+    frame.focus({preventScroll:true});
+    watchFrames();
+  };
+  theater.addEventListener('close', () => {
+    theater.querySelector('iframe')?.remove();
+    reset();
+    watchFrames();
+    if (!covered()) canvas.focus({ preventScroll: true });
+  });
+
   function style(mode,persist=true) {
+    if (star) toggleStar(false, persist);
     const frameTime=now();
     const ok=view.setStyle(mode);
     $('#fail').hidden=ok;
@@ -643,7 +767,7 @@
     }
     applyTemper();
     syncIdentity();
-    inspect(view.inspection);
+    inspect(stage().inspection);
     if(persist)store('renderStyle',mode);
     fields();advance(frameTime);
     // Shader compilation on the first 3D frame can take longer than the idle-gap reset.
@@ -904,8 +1028,9 @@
   }
   $('#snap').onclick = () => {
     repaint();
-    view.surface.toBlob(blob=>{
-      if(blob)download(blob,(drafts[id].name||names[id])+'-'+renderStyles[view.mode]+'.png');
+    const name = star ? '星落-3D' : (drafts[id].name||names[id])+'-'+renderStyles[view.mode];
+    stage().surface.toBlob(blob=>{
+      if(blob)download(blob,name+'.png');
     });
   };
   $('#save').onclick = () => {
@@ -965,10 +1090,12 @@
     inspect('face');
     advance(now());
   }
+  if (!incoming && (get('starActive', false) === true || (!desktop && arrival.get('star') === '1')))
+    toggleStar(true, false);
   Paw2D.ready.then(()=>{
-    if (view.mode==='paper') advance(now());
+    if (!star && view.mode==='paper') advance(now());
   }).catch(()=>{
-    if (view.mode==='paper') {
+    if (!star && view.mode==='paper') {
       style('pixel',false);
       notice('2D 图片载入失败，已切到像素风。');
     }
@@ -994,6 +1121,7 @@
       if (e.type === 'activity') {
         interrupt(t);
         motion.anonymous(t, e.level);
+        star?.activity(t, e.level);
         frames.wake();
         return;
       }
@@ -1004,6 +1132,7 @@
       }
       if (e.type === 'buttons' || e.type === 'wheel') {
         interrupt(t);
+        if (e.type === 'buttons' && e.mask) star?.cancel(t);
         if (e.type === 'buttons') motion.setButtons(e.mask, t);
         else motion.scroll(e.steps, t);
         frames.wake();
@@ -1019,11 +1148,14 @@
     $('#studio').onclick = () => desktop.studio();
     $('#quit').onclick = () => desktop.quit();
     $('#switch').onclick=()=>{
+      if(star) return setCoat((star.pet.coat + 1) % 3);
       if(view.mode==='paper' && !style('volume'))style('pixel');
       const i=preset.findIndex(p=>p.key===drafts[id].preset);
       applyPreset(preset[(i+1)%preset.length]);
     };
     window.addEventListener('storage', e=>{
+      if(e.key==='pawside.3d.starActive') toggleStar(get('starActive', false) === true, false);
+      if(e.key==='pawside.3d.starCoat') setCoat(get('starCoat', 0), false);
       if(e.key==='pawside.3d.renderStyle'){
         const next=get('renderStyle','paper');if(next!==view.mode)style(next,false);
       }
@@ -1061,11 +1193,12 @@
       return motion.mode;
     },
     snapshot() {
-      return view.snapshot();
+      return stage().snapshot();
     },
     state() {
       return {
         id, renderStyle:view.mode, preset:drafts[id].preset, temperament:drafts[id].temperament,
+        starActive: !!star, starCoat: star?.pet.coat,
         held:[...motion.held.keys()], appearance:normalize(id,drafts[id]), script:activeScript,
         mode: motion.mode,
         kps: motion.kps,
@@ -1088,10 +1221,10 @@
         driver: THREE.REVISION,
       };
     },
-    get view(){return view.active;},
+    get view(){return star || view.active;},
   };
   function watchFrames() {
-    frames.setEnabled(!review && !document.hidden);
+    frames.setEnabled(!review && !document.hidden && !theater.open);
   }
   watchFrames();
 })();
