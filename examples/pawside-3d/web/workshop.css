@@ -273,3 +273,16 @@ html:has(#star-theater[open]) { overflow: hidden; }
   .star-active .identity h2 { font-size: 19px; }
 }
 @media (max-width: 390px) { #star-switch span { display: none; } }
+
+/* The star's temperament is independent from the existing appearance editor. */
+.star-moods { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); border: 1.5px solid var(--ink); }
+.star-moods button { min-height: 36px; font-size: 13px; font-weight: 750; }
+.star-moods button + button { border-left: 1.5px solid var(--ink); }
+.star-moods button[aria-pressed=true] { background: var(--lavender); }
+.star-moods button[aria-pressed=false]:hover { background: var(--paper); }
+#star-quiet { display: flex; align-items: center; gap: 6px; min-height: 32px; padding: 3px 0 3px 10px; font-size: 12px; font-weight: 720; }
+#star-quiet i { width: 26px; height: 15px; border: 1.5px solid var(--ink); border-radius: 9px; background: var(--paper); display: flex; align-items: center; padding: 2px; }
+#star-quiet i::after { content: ''; width: 8px; height: 8px; background: var(--ink); border-radius: 50%; }
+#star-quiet[aria-pressed=true] i { justify-content: flex-end; background: var(--green); }
+#star-mood-note { margin-top: 5px; font-size: 12px; }
+.star-card .action-row { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }

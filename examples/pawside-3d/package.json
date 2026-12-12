@@ -7,7 +7,7 @@
   "scripts": {
     "start": "electron .",
     "build:pages": "python3 tools/package-cloudflare.py --pages",
-    "test": "node --test tools/motion.test.cjs tools/looks.test.cjs tools/star-motion.test.cjs tools/star-studio.test.cjs tools/star-focus.test.cjs",
+    "test": "node --test tools/motion.test.cjs tools/looks.test.cjs tools/star-motion.test.cjs tools/star-studio.test.cjs tools/star-focus.test.cjs tools/star-idle.test.cjs",
     "reference:check": "node tools/rehearse.cjs",
     "reference:frames": "electron tools/capture.cjs"
   },

@@ -21,7 +21,7 @@
       this.inspection = 'desk';
       this.width = this.height = 1;
       this.nextGift = -Infinity;
-      this.automatic = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      this.automatic = true;
       this.reset(motion.t);
       surface.addEventListener('webglcontextlost', onLost);
     }
@@ -99,6 +99,10 @@
       if (level !== 3 || this.pet.m.privacy) return;
       if (t > previous && t - previous < .66) this.burst = t;
       this.previousFast = t;
+    }
+    setAutonomy(on) {
+      if (!on) this.burst = this.previousFast = -Infinity;
+      this.automatic = this.pet.autonomous = this.pet.buddy = on;
     }
     render(motion, t) {
       if (t - this.burst >= .93) {

@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const T = global.THREE = require('../web/vendor/three.min.js');
 const motion = global.PawMotion = require('../web/motion.js');
 require('../web/star/paint.js');
+require('../web/star/idle.js');
 require('../web/star/pet.js');
 require('../web/star/score.js');
 const { Pet, Take, atlas, pack } = global.PAW;

@@ -70,3 +70,47 @@ button:active{transform:scale(.95)}
  #skins button{height:26px;width:26px}
  nav button,nav #play{height:33px}
 }
+
+/* Reserve a row for this preference bar on portrait phones. It stays out of
+   the camera on short landscape screens by tucking below the timer. */
+#company, #company div { display:flex; align-items:center }
+#company {
+ position:fixed; top:max(22px,env(safe-area-inset-top)); left:50%; transform:translateX(-50%);
+ padding:4px; gap:5px; border-radius:30px;
+ background:var(--paper); border:1px solid var(--light); box-shadow:var(--shade);
+ backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);
+}
+#company button { height:34px; padding:0 12px; font-size:13px; gap:5px; color:var(--sub) }
+#company svg { width:16px; height:16px; stroke-width:2 }
+#company div button[aria-pressed=true] { background:#155c58; color:#fff8df }
+#company div button[aria-pressed=true] svg { color:#ffd376 }
+#company button[aria-pressed=false]:hover { background:var(--hover) }
+#company #quiet { position:relative; padding-inline:10px; color:var(--ink) }
+#quiet::before { content:""; position:absolute; left:-3px; width:1px; height:15px; background:currentColor; opacity:.15 }
+#quiet i { display:flex; width:23px; height:14px; border-radius:8px; padding:2px; background:#938d88 }
+#quiet i::after { content:""; width:10px; height:10px; background:white; border-radius:50% }
+#quiet[aria-pressed=true] i { justify-content:flex-end; background:#17736a }
+@media(max-width:979px){
+ #company { top:calc(max(22px,env(safe-area-inset-top)) + 58px); padding:3px }
+ #company button { font-size:12px; height:32px; padding-inline:10px }
+}
+@media(max-width:679px){
+ #company { top:calc(max(22px,env(safe-area-inset-top)) + 108px) }
+}
+@media(max-width:610px),(max-height:520px){
+ #company { top:calc(max(14px,env(safe-area-inset-top)) + 92px) }
+ #company button { padding-inline:9px }
+ #company #quiet { padding-inline:8px }
+}
+@media(max-width:340px) {
+ #company button { padding-inline:6px; gap:3px }
+}
+@media(max-height:510px) and (orientation:landscape){
+ #company { top:calc(max(14px,env(safe-area-inset-top)) + 74px); left:var(--s); transform:none; border-radius:20px; gap:2px }
+ #company,#company div { flex-direction:column }
+ #company button { width:78px; font-size:12px; height:clamp(24px,10dvh,33px) }
+ #quiet::before { top:-2px; left:17px; height:1px; width:44px }
+}
+@media(prefers-reduced-motion: reduce){
+ #company button { transition:none }
+}

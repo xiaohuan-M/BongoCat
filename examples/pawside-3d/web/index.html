@@ -47,7 +47,17 @@
     </section>
     <aside class="star-card" aria-label="星落互动">
       <div class="panel-heading"><h3>星落</h3><span>缅因猫 · 3D</span></div>
-      <p>按下回车，看看它能不能接住星星。快打后停一停，它也可能自己去追。</p>
+      <p>放下键盘，星落会自己找小星星玩。也可以敲回车，把星星叫来。</p>
+      <div class="panel-heading small"><h4>性格</h4>
+        <button id="star-quiet" aria-pressed="false" aria-describedby="star-mood-note"><i aria-hidden="true"></i>安静模式</button>
+      </div>
+      <div class="star-moods" role="group" aria-label="星落性格">
+        <button data-star-mood="curious" aria-pressed="true">好奇</button>
+        <button data-star-mood="sweet" aria-pressed="false">亲人</button>
+        <button data-star-mood="mellow" aria-pressed="false">慵懒</button>
+      </div>
+      <p id="star-mood-note" role="status">爱追星、玩躲猫猫</p>
+      <div class="panel-heading small"><h4>毛色</h4></div>
       <div class="star-coats" role="group" aria-label="星落毛色">
         <button data-star-coat="0" aria-pressed="true">银雪</button>
         <button data-star-coat="1" aria-pressed="false">奶橘</button>
@@ -86,5 +96,5 @@
   <form method="dialog"><strong>星落</strong><button class="outline" autofocus>返回工作室 ×</button></form>
 </dialog>
 <nav class="mini-bar" aria-label="桌宠控制"><span class="drag-handle">爪边 ⠿</span><button id="star-mini" aria-pressed="false" title="切换星落">✦ 星落</button><button id="mode-next">换画风</button><button id="switch">换同桌</button><button id="studio">工作室</button><button id="system">跟随系统键鼠</button><button id="quit" title="退出">×</button></nav>
-<script src="vendor/three.min.js"></script><script src="motion.js"></script><script src="frame-loop.js"></script><script src="reference.js"></script><script src="looks.js"></script><script src="scene.js"></script><script src="illustration.js"></script><script src="assets/maine-coon-image.js"></script><script src="legacy-2d.js"></script><script src="pixel.js"></script><script src="drawing.js"></script><script src="star/paint.js"></script><script src="star/pet.js"></script><script src="star/webgl.js"></script><script src="star/studio-view.js"></script><script src="studio.js"></script>
+<script src="vendor/three.min.js"></script><script src="motion.js"></script><script src="frame-loop.js"></script><script src="reference.js"></script><script src="looks.js"></script><script src="scene.js"></script><script src="illustration.js"></script><script src="assets/maine-coon-image.js"></script><script src="legacy-2d.js"></script><script src="pixel.js"></script><script src="drawing.js"></script><script src="star/paint.js"></script><script src="star/idle.js"></script><script src="star/pet.js"></script><script src="star/webgl.js"></script><script src="star/studio-view.js"></script><script src="studio.js"></script>
 </body></html>

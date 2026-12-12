@@ -35,6 +35,20 @@
  <button id="berry" aria-pressed="false" aria-label="蓝莓" title="蓝莓"><i></i></button>
  <button id="photo" aria-label="保存透明照片" title="保存透明照片"><svg viewBox="0 0 24 24"><path d="m3 7 4-.1L9 4h6l2 3h4c1 0 1 1 1 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 1-2Z"/><circle cx="12" cy="13" r="4"/></svg></button>
 </aside>
+<aside id="company" aria-label="性格和陪伴设置">
+ <div role="group" aria-label="星落性格">
+  <button id="curious" aria-pressed="true" title="爱追星、玩躲猫猫">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4c0 5-3 8-8 8 5 0 8 3 8 8 0-5 3-8 8-8-5 0-8-3-8-8Zm9-2v5m-2.5-2.5h5M19 16v5m-2.5-2.5h5"/></svg>好奇
+  </button>
+  <button id="sweet" aria-pressed="false" title="喜欢贴贴、捧在爪心">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C10 19 2.5 14 2.5 8.7 2.5 3.3 9 2 12 6c3-4 9.5-2.7 9.5 2.7C21.5 14 14 19 12 21Z"/><path d="M7 9q0-1.3 1.4-1.7"/></svg>亲人
+  </button>
+  <button id="mellow" aria-pressed="false" title="爱伸懒腰、陪星星打盹">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 15q3 4 6 0m6 0q3 4 6 0M7 6h4L7 10h4M15 2h6l-6 7h6"/></svg>慵懒
+  </button>
+ </div>
+ <button id="quiet" aria-label="安静模式" aria-pressed="false" title="安静模式 · 暂停主动玩耍，仍会回应你"><i aria-hidden="true"></i>安静</button>
+</aside>
 <footer>
  <div class="hint"><span id="hint" aria-live="polite"></span></div>
  <nav aria-label="猫咪互动">
@@ -53,6 +67,7 @@
 <script src="../vendor/three.min.js"></script>
 <script src="../motion.js"></script>
 <script src="paint.js"></script>
+<script src="idle.js"></script>
 <script src="pet.js"></script>
 <script src="score.js"></script>
 <script src="sound.js"></script>

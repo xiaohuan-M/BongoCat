@@ -8,10 +8,10 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const source = f => fs.readFileSync(path.resolve(__dirname, '../web', f), 'utf8');
 
-function workshop({mini = false, inline = false, unsupported = false, search = '',
+function workshop({mini = false, inline = false, unsupported = false, reduced = false, search = '',
     storage = new Map(), protocol = 'file:', width = 420, height = 288} = {}) {
   const ui = new Map(), nodes = [];
-  let seconds = 1, paint, enabled, remote;
+  let seconds = 1, paint, enabled, remote, rate;
   const element = tag => {
     const events = new Map(), classes = new Set(), children = [];
     const el = {
@@ -58,10 +58,10 @@ function workshop({mini = false, inline = false, unsupported = false, search = '
     ResizeObserver:class { observe(){} }, MutationObserver:class { observe(){} }, Option:class {},
     localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
     console: {warn(...args) { if(!unsupported) console.warn(...args); }},
-    matchMedia:()=>({matches:false}), performance:{now:()=>seconds*1000}, URLSearchParams,
+    matchMedia:query=>({matches:reduced && query.includes('prefers-reduced-motion')}), performance:{now:()=>seconds*1000}, URLSearchParams,
     PawDrawing:{StudioView:Legacy,portrait(){}}, Paw2D:{pet:{name:'银杏'},ready:Promise.resolve()},
-    PawFrames:{createFrameLoop(callback) {
-      paint=callback; return {wake(){},setEnabled(v){enabled=v;}};
+    PawFrames:{createFrameLoop(callback, cap) {
+      paint=callback;rate=cap; return {wake(){},setEnabled(v){enabled=v;}};
     }},
     pawDesktop:mini?{onInput(fn){remote=fn;}}:undefined,
   });
@@ -76,7 +76,7 @@ function workshop({mini = false, inline = false, unsupported = false, search = '
       };
     } else vm.runInContext(source(file),ctx,{filename:file});
   }
-  return {win, doc, $, storage, review:win.pawReview, enabled:()=>enabled, remote,
+  return {win, doc, $, storage, review:win.pawReview, enabled:()=>enabled, remote, rate:()=>rate(),
     tick(dt=.02) { seconds+=dt; if(enabled)paint(); }};
 }
 
@@ -206,4 +206,137 @@ test('no parent typing under the dialog, reference replay completes and releases
   win.event('keydown',{target:$('#scene'),code:'Enter',preventDefault(){}});
   tick();
   assert.ok(review.view.pet.starAt>0);
+});
+
+test('star personality and quiet mode survive reload and follow another window', () => {
+  const {review,$,storage}=workshop({search:'?star=1'});
+  const mini=workshop({storage,mini:true});
+  mini.$('#star-mini').onclick();
+  assert.equal(review.view.pet.personality,'curious');
+  assert.equal(review.view.pet.autonomous,true);
+  $('[data-star-mood=sweet]').onclick();
+  mini.win.event('storage',{key:'pawside.3d.starPersonality'});
+  assert.equal(mini.review.view.pet.personality,'sweet');
+  assert.equal(mini.$('[data-star-mood=sweet]')['aria-pressed'],'true');
+  $('#star-quiet').onclick();
+  mini.win.event('storage',{key:'pawside.3d.starQuiet'});
+  assert.equal(mini.review.view.pet.autonomous,false);
+  mini.remote({type:'activity',level:3}); mini.tick(.4);
+  mini.remote({type:'activity',level:3}); mini.tick(.96);
+  assert.ok(mini.review.view.pet.starAt<0);
+  assert.equal(mini.review.view.pet.m.hits.length,0);
+  const later=workshop({storage});
+  assert.equal(later.review.view.pet.personality,'sweet');
+  assert.equal(later.review.view.pet.autonomous,false);
+  later.$('[data-star-act=chase]').onclick();
+  assert.ok(later.review.view.pet.starAt>0);
+  later.$('#star-quiet').onclick();
+  assert.equal(later.review.view.pet.autonomous,true);
+});
+
+test('rehearsal, timer and reduced motion silence autonomous play, not manual controls', () => {
+  const {review,$,tick,storage,win}=workshop({search:'?star=1'});
+  const {pet}=review.view;
+  $('[data-act=demo]').onclick();
+  tick(.1);
+  assert.equal(pet.autonomous,false);
+  $('[data-act=demo]').onclick();
+  tick();
+  assert.equal(pet.autonomous,true);
+  const timer='pawside.focus.v1';
+  storage.set(timer,JSON.stringify({phase:'running',until:Date.now()+60000}));
+  win.event('storage',{key:timer});
+  assert.equal(pet.autonomous,false);
+  storage.set(timer,JSON.stringify({phase:'running',until:Date.now()-1}));
+  win.event('storage',{key:timer});
+  tick();
+  assert.equal(pet.autonomous,true);
+  const reduced=workshop({reduced:true,search:'?star=1'});
+  assert.equal(reduced.review.view.pet.autonomous,false);
+  reduced.$('[data-star-act=visit]').onclick();
+  assert.ok(reduced.review.view.pet.guestAt>0);
+});
+
+test('window blur releases holds without starting over; idle action has priority in frame loop', () => {
+  const {win,doc,review,$,tick,rate}=workshop({search:'?star=1'});
+  const {pet}=review.view;
+  const time=pet.m.lastInput;
+  tick(.41); win.event('blur');
+  assert.equal(pet.m.lastInput,time);
+  win.event('keydown',{target:$('#scene'),code:'KeyJ',preventDefault(){}});
+  tick(.1); win.event('blur');
+  assert.equal(pet.m.held.size,0);
+  doc.hidden=true; doc.event('visibilitychange');
+  doc.hidden=false; doc.event('visibilitychange');
+  for (let j=0;j<60 && !pet.idleMoving;j++) tick(.1);
+  assert.ok(pet.idleMoving && pet.idleAct && pet.idleLabel);
+  assert.equal($('#state').textContent, pet.idleLabel);
+  assert.ok(pet.m.idleFrameRate(pet.m.t)>0);
+  assert.equal(rate(),0);
+  const act = pet.idleAct;
+  win.event('blur');tick();
+  assert.equal(pet.idleAct, act);
+  $('#star-quiet').onclick(); tick();
+  assert.equal(pet.autonomous,false);
+  assert.ok(!pet.idleAct);
+});
+
+// Load the immersive entry in document order, with the actual Pet, Motion,
+// score and control handlers. Only browser/GL and timer callbacks are mocked.
+function immersive(storage=new Map()){
+  let draw,stamp=0,pet,focus;
+  const nodes=new Map();
+  function el(id){
+    if(nodes.has(id))return nodes.get(id);
+    const n={style:{},classList:{toggle(){}},clientWidth:390,clientHeight:844,
+      addEventListener(k,fn){this[k]=fn;},setAttribute(k,v){this[k]=v;},focus(){},
+      getBoundingClientRect:()=>({bottom:144,top:737}),
+      querySelector:sel=>el(id+sel),getContext:()=>({fillText(){}})};
+    nodes.set(id,n);return n;
+  }
+  const html=source('star/index.html');
+  const ids=new Set(Array.from(html.matchAll(/ id="([^"]+)"/g),m=>m[1]));
+  const win=Object.assign(el('window'),{
+    console,performance:{now:()=>stamp},requestAnimationFrame(fn){draw=fn;},
+    localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},
+    matchMedia:()=>({matches:false}),
+    document:Object.assign(el('document'),{
+      getElementById:id=>ids.has(id)?el(id):null,querySelector:el,body:el('body'),createElement:el
+    })
+  });
+  win.window=win;
+  const ctx=vm.createContext(win);
+  for(const [,file] of html.matchAll(/<script src="([^"]+)"><\/script>/g)){
+    if(file==='webgl.js')win.PAW.Renderer=class{draw(f){assert.ok(f.params.every(Number.isFinite));}};
+    else if(file==='focus.js')win.PAW.mountFocus=handlers=>{focus=handlers};
+    else vm.runInContext(source('star/'+file),ctx,{filename:file});
+    if(file==='pet.js')win.PAW.Pet=class extends win.PAW.Pet{constructor(){super();pet=this;}};
+  }
+  assert.equal(el('notice').hidden,true,el('notice').textContent);
+  return {pet,focus,el,click:id=>el(id).click({detail:1}),tick(){stamp+=50;draw(stamp);}};
+}
+
+test('immersive view starts live, uses saved temperament, and only plays demo on request', () => {
+  const storage=new Map(), ui=immersive(storage);
+  for (let j=0;j<15;j++)ui.tick();
+  assert.equal(ui.pet.m.hitSerial,0);
+  assert.equal(ui.el('play')['aria-pressed'],'false');
+  assert.equal(ui.pet.autonomous,true);
+  for(let j=0;j<110&&!ui.pet.idleMoving;j++)ui.tick();
+  assert.ok(ui.pet.idleMoving && ui.pet.idleAct);
+  assert.equal(ui.pet.m.hitSerial,0);
+  ui.click('mellow');ui.click('quiet');ui.tick();
+  const next=immersive(storage);
+  assert.equal(next.pet.personality,'mellow');
+  assert.equal(next.pet.autonomous,false);
+  next.click('quiet');
+  assert.equal(next.pet.autonomous,true);
+  next.focus.onChange({phase:'running'});next.tick();
+  assert.equal(next.pet.autonomous,false);
+  next.focus.onChange({phase:'paused'});next.tick();
+  assert.equal(next.pet.autonomous,true);
+  next.click('play');next.tick();
+  assert.equal(next.pet.autonomous,false);
+  next.click('play');next.tick();
+  assert.equal(next.pet.autonomous,true);
 });

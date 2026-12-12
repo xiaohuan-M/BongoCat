@@ -1,7 +1,7 @@
 (function(P,T){
  'use strict';
  const $=s=>document.getElementById(s),canvas=$('scene'),notice=$('notice');
- const starter=()=>window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
  const coarse=window.matchMedia('(pointer: coarse)').matches;
  const clamp=PawMotion.clamp;
  const idleHint=coarse?'轻点鼻尖、摸摸头，拖动空白处转身':'敲键盘 · 点鼻尖 · 摸摸头 · 拖动空白处转视角';
@@ -47,12 +47,43 @@
  setSwatches(coat);
  const origin={yaw:.135,pitch:.33,zoom:1},view={...origin},goal={...origin};
  let drag=null,autoup=new Map(),burst=-50,prevGift=-50,lastDraw=-10,needsFrame=true;
+ const moods=['curious','sweet','mellow'];
+ const personalityKey='pawside.3d.starPersonality',quietKey='pawside.3d.starQuiet';
+ const readSetting=key=>{try{return JSON.parse(window.localStorage.getItem(key))}catch{return null}};
+ const writeSetting=(key,v)=>{try{window.localStorage.setItem(key,JSON.stringify(v))}catch{}};
+ let personality=readSetting(personalityKey),quiet=readSetting(quietKey)===true;
+ function syncAutonomy(){
+  p.autonomous=!playing&&!focusOn&&!quiet&&!reduced.matches;
+  p.buddy=p.autonomous;
+  if(!p.autonomous)burst=-50;
+ }
+ function syncPersonality(){
+  if(!moods.includes(personality))personality='curious';
+  p.personality=personality;
+  for(const id of moods)pressed(id,personality===id);
+  pressed('quiet',quiet);
+  syncAutonomy();
+  needsFrame=true;
+ }
+ for(const id of moods)bind(id,()=>{
+  live();personality=id;writeSetting(personalityKey,id);syncPersonality();
+ });
+ bind('quiet',()=>{
+  live();quiet=!quiet;writeSetting(quietKey,quiet);syncPersonality();
+ });
+ window.addEventListener('storage',e=>{
+  if(e.key===personalityKey||e.key===null)personality=readSetting(personalityKey);
+  if(e.key===quietKey||e.key===null)quiet=readSetting(quietKey)===true;
+  syncPersonality();
+ });
+ reduced.addEventListener?.('change',syncPersonality);
+ syncPersonality();
  function release(){
   for(const code of [...m.held.keys()])m.up(code,t);
   m.setButtons(0,t);autoup.clear();drag=null;
  }
  function mode(flag){
-  playing=flag;pressed('play',flag);
+  playing=flag;syncAutonomy();pressed('play',flag);
   $('play').querySelector('span').textContent=flag?'结束演示':'看演示';
   if(!flag)$('play').querySelector('i').style.transform='scaleX(0)';
   burst=-50;needsFrame=true;
@@ -216,7 +247,7 @@
  window.addEventListener('blur',()=>{if(!playing)release()});
  document.addEventListener('visibilitychange',()=>{
   paused=document.hidden;last=-1;
-  if(!playing&&paused){release();m.reset(t);score.reset();p.resetPose(t);}
+  if(!playing&&paused){release();m.leaveCursor(t)}
   if(master)master.gain.setTargetAtTime((!paused&&enabled)?.93:0,audio.currentTime,.01);
  });
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();available=false;notice.hidden=false;notice.textContent='画面暂停，正在恢复…'});
@@ -229,24 +260,30 @@
   dpr=Math.min(window.devicePixelRatio||1,2,Math.sqrt(2750000/(w*h)));
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
   const flat=h<=510&&w>h;
-  const top=flat?0:document.querySelector('header').getBoundingClientRect().bottom-4;
+  // Fit between the last row of controls and the hint; on phones this
+  // includes the personality selector, on wide screens all share one row.
+  const top=flat?0:Math.max(document.querySelector('header').getBoundingClientRect().bottom,
+    $('company').getBoundingClientRect?.().bottom||0,$('skins').getBoundingClientRect?.().bottom||0)-4;
   const bottom=h-document.querySelector('footer').getBoundingClientRect().top-2;
   const avail=Math.max(h*.45,h-top-bottom);
-  fit=Math.max(7.394,7.53*h/w)/Math.max(7.394*h/avail,7.53*h/w);
-  offset=(top-bottom)/(2*h);shift=0;size=240;needsFrame=true;
+  const left=flat?($('company').getBoundingClientRect?.().right||0)+8:0;
+  const right=flat?w-($('skins').getBoundingClientRect?.().left??w)+8:0;
+  const width=Math.max(1,w-left-right);
+  fit=Math.max(7.394,7.53*h/w)/Math.max(7.394*h/avail,7.53*h/width);
+  offset=(top-bottom)/(2*h);shift=(left-right)/(2*w);size=240;needsFrame=true;
   $('compare').hidden=!mini;
   if(mini){
-   const row=w>=555 || w>avail*1.1;
-   size=Math.min(240,row?w*.416:w*.83,row?avail-35:(avail-58)/2);
+   const row=flat||width>=555||width>avail*1.1;
+   size=Math.min(240,row?width*.416:width*.83,row?avail-35:(avail-58)/2);
    size=Math.max(48,size);
-   const gapX=row?Math.min(w*.234,size*.73):0;
+   const gapX=row?Math.min(width*.234,size*.73):0;
    const gapY=row?0:(size+31)*.5;
    const mid=h*.5+offset*h-11;
    for(const [id,sign] of [['prior',-1],['current',1]]){
     const el=$(id);el.style.width=el.style.height=size+'px';
-    el.style.left=(w*.5+sign*gapX)+'px';el.style.top=(mid+sign*gapY)+'px';
+    el.style.left=(w*(.5+shift)+sign*gapX)+'px';el.style.top=(mid+sign*gapY)+'px';
    }
-   offset=(mid+gapY)/h-.5;shift=gapX/w;
+   offset=(mid+gapY)/h-.5;shift+=gapX/w;
   }
  }
  window.addEventListener('resize',resize);resize();
@@ -259,9 +296,12 @@
   else if(focusOn)msg='专注中 · 小猫会安静陪你';
   else if(t-p.starAt<5&&t<p.exitAt)msg='看看它能不能接住这颗星星';
   else if(t-p.patAt<1.45)msg=enabled?'呼噜呼噜…':'打开右上角的声音，可以听到呼噜声';
-  else if(m.sleep>.65)msg='嘘，睡着了。轻轻敲个键试试';
-  else if(mini)msg='试试快打后停一秒 · 再点尺寸按钮恢复';
   else if(drag?.type==='orbit')msg='松手保留视角 · 按 Esc 复位';
+  else if(quiet)msg='安静模式 · 小猫仍会回应你';
+  else if(reduced.matches)msg='已减少动态效果 · 可手动互动';
+  else if(mini)msg='桌宠尺寸对比 · 再点尺寸按钮恢复';
+  else if(t-m.lastInput>1.2&&!p.idleAct&&t-m.lastInput<8)msg='放下键盘，它会自己找小星星玩';
+  else if(p.dozing??(m.sleep>.65))msg='嘘，睡着了。轻轻敲个键试试';
   inform(msg);
  }
  function frame(ms){
@@ -269,7 +309,7 @@
   if(!available||paused)return;
   const dt=last<0?0:Math.max(0,Math.min(.1,(ms-last)/1000));last=ms;t+=dt;
   let moving=Math.abs(p.dark-night)>.002||Math.abs(p.coat-coat)>.003;
-  p.buddy=!focusOn;
+  syncAutonomy();
   if(!playing)p.coat+=(coat-p.coat)*(1-Math.exp(-10*dt));
   p.dark+=(night-p.dark)*(1-Math.exp(-10*dt));
   if(playing){
@@ -288,8 +328,8 @@
    for(const [code,until] of autoup)if(t>=until){m.up(code,t);autoup.delete(code)}
    if(drag?.type==='head'&&t-p.patAt>.18)p.touch(t,drag.x);
    // A quiet pause after a fast run can trigger one reward per 20 seconds.
-   if(!focusOn&&!starter()&&t-burst>.93&&t-burst<1.28&&!m.held.size&&!drag&&t-prevGift>20)popStar();
-   const cap=m.idleFrameRate(t);
+   if(p.autonomous&&t-burst>.93&&t-burst<1.28&&!m.held.size&&!drag&&t-prevGift>20)popStar();
+   const cap=p.idleMoving?0:m.idleFrameRate(t);
    if(cap&&!moving&&!drag&&!needsFrame&&t-p.guestAt>3.4&&t-p.sneezeAt>1.5&&t-p.starAt>5.3&&t-lastDraw<1/cap-.003)return;
    p.simulate(t);
   }
@@ -300,8 +340,10 @@
  P.mountFocus({host:$('focusHost'),onChange:state=>{
   focusOn=state.phase==='running';
   if(focusOn){live();cancelStar();burst=-50}
- },onFinish:()=>{focusOn=false;live();popStar()}});
- if(starter()||focusOn||p.starAt>=0)mode(false);else show();
+  syncAutonomy();
+ },onFinish:()=>{focusOn=false;syncAutonomy();if(p.autonomous)popStar()}});
+ // Start with the live companion. Only the explicit play button runs the score.
+ mode(false);
  frame(performance.now());notice.hidden=true;
  }catch(err){
   console.error(err);notice.hidden=false;notice.textContent='小猫暂时无法显示。请用支持 WebGL 2 的 Chrome 或 Safari 打开。'+err.message;

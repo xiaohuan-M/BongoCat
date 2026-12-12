@@ -95,7 +95,7 @@
   const covered = () => domCover || remoteCover;
   const frames = PawFrames.createFrameLoop(
     () => advance(clock()),
-    () => activeScript || (star && clock() < star.busyUntil) ? 0 : motion.idleFrameRate(clock())
+    () => activeScript || (star && (star.pet.idleMoving || clock() < star.busyUntil)) ? 0 : motion.idleFrameRate(clock())
   );
   function now() {
     return review ? motion.t : clock();
@@ -312,11 +312,18 @@
     }
     const liveHold = !document.hidden && !covered() && (physical.size > 0 || heldPointer.size > 0 || mousePointer !== null);
     motion.step(t, liveHold);
+    if (star) syncStarIdle();
     stage().render(motion, t);
-    if (motion.mode !== lastLabel) {
-      $('#state').textContent = states[motion.mode];
+    // The shared driver's legacy sleep state is independent from the star's
+    // own naps. Avoid displaying “asleep” between two games.
+    const resting = star && (motion.mode === 'idle' || motion.mode === 'sleep');
+    const current = resting ? ((star.pet.dozing ?? (motion.sleep > .65)) ? 'sleep' : 'idle') : motion.mode;
+    const label = star?.pet.idleAct && !motion.privacy && !activeScript && !motion.held.size && !motion.buttons
+      ? star.pet.idleLabel || states[current] : states[current];
+    if (label !== lastLabel) {
+      $('#state').textContent = label;
       $('#state').classList.toggle('hot', motion.mode === 'rage');
-      lastLabel = motion.mode;
+      lastLabel = label;
     }
     const speed =
       motion.privacy || motion.mode === 'anonymous'
@@ -418,17 +425,28 @@
     key(e.code, false, false, clock());
     if (desktop && !desk) desktop.local({ type: 'up', code: e.code });
   });
-  window.addEventListener('blur', () => {
-    if (!systemOn) {
+  function releaseLocalInputs() {
+    if (systemOn) return;
+    if (!star || activeScript || covered()) {
       stop();
       reset();
+      return;
     }
-  });
+    // Leaving the window should not restart the idle clock or replay the
+    // first interaction. Release any physical holds without tearing down the pose.
+    const t = now();
+    for (const code of [...motion.held.keys()]) motion.up(code, t);
+    motion.setButtons(0, t);
+    motion.endPetting();
+    motion.leaveCursor(t);
+    physical.clear();
+    heldPointer.clear();
+    mousePointer = rubPointer = null;
+    frames.wake();
+  }
+  window.addEventListener('blur', releaseLocalInputs);
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && !systemOn) {
-      stop();
-      reset();
-    }
+    if (document.hidden) releaseLocalInputs();
     watchFrames();
   });
   function point(e) {
@@ -649,6 +667,69 @@
   for(const [key,profile] of Object.entries(temperaments))
     $('#temper').add(new Option(profile.label,key));
   $('#temper').onchange=(e)=>{drafts[id].temperament=e.target.value;applyTemper();writeLooks();};
+  const starMoods = {
+    curious:'爱追星、玩躲猫猫',
+    sweet:'喜欢贴贴、捧在爪心',
+    mellow:'爱伸懒腰、陪星星打盹',
+  };
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const isStarMood = mood => typeof mood === 'string' && Object.hasOwn(starMoods, mood);
+  let quiet = get('starQuiet', false) === true;
+  let personality = get('starPersonality', 'curious');
+  if (!isStarMood(personality)) personality = 'curious';
+
+  // The timer in the immersive view writes a deadline on state changes.
+  // Do not poll storage every frame or wake a background window to clear it.
+  function timerDeadline() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('pawside.focus.v1'));
+      if (saved?.phase === 'running' && Number.isSafeInteger(saved.until)) return saved.until;
+    } catch {}
+    return 0;
+  }
+  let focusUntil = timerDeadline();
+  function syncStarIdle() {
+    const focusing = focusUntil > Date.now();
+    const paused = quiet || reducedMotion.matches || focusing;
+    star.setAutonomy(!paused && !activeScript && !motion.privacy && !review);
+    const note = quiet ? '安静陪伴，仍会回应你的操作'
+      : reducedMotion.matches ? '系统已减少动态效果，暂停主动玩耍'
+      : focusing ? '专注计时中，暂停主动玩耍' : starMoods[personality];
+    if ($('#star-mood-note').textContent !== note) $('#star-mood-note').textContent = note;
+  }
+  function syncStarSettings() {
+    if (!star) return;
+    star.pet.personality = personality;
+    for (const b of $$('[data-star-mood]'))
+      b.setAttribute('aria-pressed', String(b.dataset.starMood === personality));
+    $('#star-quiet').setAttribute('aria-pressed', String(quiet));
+    syncStarIdle();
+    frames.wake();
+  }
+  for (const b of $$('[data-star-mood]')) b.onclick = () => {
+    if (!star || !isStarMood(b.dataset.starMood)) return;
+    personality = b.dataset.starMood;
+    store('starPersonality', personality);
+    syncStarSettings();
+    canvas.focus({ preventScroll: true });
+  };
+  $('#star-quiet').onclick = () => {
+    quiet = !quiet;
+    store('starQuiet', quiet);
+    syncStarSettings();
+    canvas.focus({ preventScroll: true });
+  };
+  reducedMotion.addEventListener?.('change',syncStarSettings);
+  function updateStarPreferences(e) {
+    if (e.key === 'pawside.3d.starPersonality' || e.key === null) {
+      const value = get('starPersonality', 'curious');
+      personality = isStarMood(value) ? value : 'curious';
+    } else if (e.key !== 'pawside.3d.starQuiet' && e.key !== 'pawside.focus.v1') return;
+    if (e.key === 'pawside.3d.starQuiet' || e.key === null) quiet = get('starQuiet', false) === true;
+    if (e.key === 'pawside.focus.v1' || e.key === null) focusUntil = timerDeadline();
+    syncStarSettings();
+  }
+  if (!desktop) window.addEventListener('storage', updateStarPreferences);
   function setCoat(index, persist = true) {
     if (!star) return;
     star.pet.coat = [0,1,2].includes(index) ? index : 0;
@@ -670,6 +751,7 @@
       catch (error) { console.warn(error); starFailure(); return; }
       canvas.append(star.surface);
       setCoat(get('starCoat', 0), false);
+      syncStarSettings();
       pane('presets');
     } else {
       if (theater.open) theater.close();
@@ -1126,6 +1208,15 @@
         return;
       }
       if (e.type === 'reset') {
+        // The desktop host sends a reset on both focus and blur. Preserve a
+        // running idle vignette if no live input or manual animation owns it.
+        if (star && !activeScript && !motion.held.size && !physical.size &&
+            !heldPointer.size && mousePointer === null && rubPointer === null &&
+            !motion.buttons && t >= star.busyUntil && t >= motion.anonUntil &&
+            t >= motion.mouseUntil && t - motion.lastInput > 2.5) {
+          motion.leaveCursor(t);
+          return;
+        }
         stop();
         reset(t);
         return;
@@ -1154,6 +1245,7 @@
       applyPreset(preset[(i+1)%preset.length]);
     };
     window.addEventListener('storage', e=>{
+      updateStarPreferences(e);
       if(e.key==='pawside.3d.starActive') toggleStar(get('starActive', false) === true, false);
       if(e.key==='pawside.3d.starCoat') setCoat(get('starCoat', 0), false);
       if(e.key==='pawside.3d.renderStyle'){
@@ -1199,6 +1291,8 @@
       return {
         id, renderStyle:view.mode, preset:drafts[id].preset, temperament:drafts[id].temperament,
         starActive: !!star, starCoat: star?.pet.coat,
+        starPersonality: star?.pet.personality, starQuiet: quiet, autonomous: star?.pet.autonomous,
+        idleAct: motion.privacy ? '' : star?.pet.idleAct,
         held:[...motion.held.keys()], appearance:normalize(id,drafts[id]), script:activeScript,
         mode: motion.mode,
         kps: motion.kps,

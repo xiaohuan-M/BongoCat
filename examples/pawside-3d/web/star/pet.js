@@ -287,8 +287,69 @@ function arc(t,t1,t2,a,b,h){
  let u=clamp((t-t1)/(t2-t1)),q=between(a,b,u);
  q[1]+=h*4*u*(1-u);return q;
 }
+// Small, reusable meshes for the companion's music, glints and dreams.
+function companions(root){
+ const groupFX=group(root),note=group(groupFX),zz=group(groupFX);
+ const tone=0x107a80;
+ oval(note,tone,-.064,-.12,0,.114,.081,.052,.009).rotation.z=.49;
+ cord(note,tone,[[.022,-.108,0],[.021,.176,0],[.116,.148,0],[.176,.039,0]],.025,.007);
+ const trail=Array.from({length:7},(_,i)=>badge(groupFX,.088,.023,i%2?0xffcc3d:0xffffbf,.004,4,.27,.13));
+ const glints=Array.from({length:6},()=>badge(groupFX,.086,.013,0xffdf65,.004,4,.29,.093));
+ const dreams=[];
+ for(let i=0;i<3;i++){
+  const glyph=group(zz);
+  const w=.133,h=.131;
+  for(const [a,b] of [[[-w,h,0],[w,h,0]],[[w,h,0],[-w,-h,0]],[[-w,-h,0],[w,-h,0]]])
+   cord(glyph,0x6389ba,[a,b],.035,.007);
+  dreams.push(glyph);
+ }
+ const history=[];
+ return {update(f,friend,head,dt,t){
+  note.visible=f.notes.length>0&&f.amount>.003;
+  if(note.visible){
+   const {v,x,z,index}=f.notes[0];
+   note.position.set(x+.21*sin(v*4+index),.5+v*1.312,z+.496);
+   note.rotation.set(-.29,0,.21*sin(v*6));
+   note.scale.setScalar(.001+f.amount*pow(sin(v*PI),.57));
+  }
+  if(f.trail>.002&&friend.visible){
+   history.unshift([t,friend.position.clone()]);
+   while(history.length&&history[history.length-1][0]<t-.398)history.pop();
+   if(history.length>96)history.length=96;
+  }else history.length=0;
+  trail.forEach((glow,j)=>{
+   const at=t-.049*(j+1);
+   const k=history.findIndex(([stamp])=>stamp<=at);
+   glow.visible=k>0;
+   if(!glow.visible)return;
+   const [a,v]=history[k],[b,w]=history[k-1];
+   glow.position.copy(v).lerp(w,clamp((at-a)/max(.0001,b-a)));
+   glow.position.y+=.091*sin(7*t+j);glow.rotation.z=6*t+j;
+   glow.scale.setScalar(f.trail*(1.1-.141*j));
+  });
+  glints.forEach((g,i)=>{
+   g.visible=f.sparks>.006&&friend.visible;
+   if(!g.visible)return;
+   const theta=TAU*i/6+.163*f.elapsed,dist=.45+.38*(1-f.sparks);
+   g.position.copy(friend.position);g.position.x+=dist*cos(theta);g.position.y+=dist*sin(theta);
+   g.position.z+=.28;g.rotation.set(-.32,0,theta+.64);g.scale.setScalar(f.sparks);
+  });
+  // A single small dream now and then; the sleep hold itself stays quiet.
+  const dream=(f.elapsed+f.variant)%9.137;
+  dreams.forEach((g,i)=>{
+   const u=(dream-.49*i-3.4)/2.38;
+   g.visible=f.nap>.5&&u>0&&u<1;
+   if(!g.visible)return;
+   g.position.set(head.position.x-f.side*(1.81+.823*u),head.position.y+.41+1.503*u,.936);
+   g.rotation.set(-.221,0,f.side*(.16+.22*sin(u*4)));
+   g.scale.setScalar((.98+.34*u)*sin(PI*u)*f.nap);
+  });
+ }};
+}
 class Pet{
- constructor(){
+ constructor({seed}={}){
+   this.personality='curious';this.autonomous=true;
+   this.director=new P.IdleDirector(seed);
    this.m=new PawMotion.Motion('silvercoon',{sleepAfter:13});
    this.clock=0;this.dark=0;this.starAt=-30;this.patAt=-10;
    this.scene=group(null);this.cam=new T.OrthographicCamera(-5,5,3.5,-3.5,.1,65);
@@ -302,6 +363,7 @@ class Pet{
    this.cat=torso(this.scene);this.face=face(this.scene);
    this.arms=[arm(this.scene,-1),arm(this.scene,1)];
    this.magic=magic(this.scene);
+   this.idleEffects=companions(this.scene);
    this.buddy=true;
    this.puffs=Array.from({length:9},(_,i)=>{
     const puff=i%3===0?badge(this.scene,.115,.012,0xffc950,0,4,.31,.15):oval(this.scene,cream,0,0,0,.067,.067,.067,.006);
@@ -318,6 +380,11 @@ class Pet{
    this.coat=0;this.resetPose(0);this.headAt=V();this.yaw=.135;this.pitch=.33;this.zoom=1;this.mini=false;
  }
  resetPose(t=0){
+  this.director.reset(t);
+  this.idleAct=this.idleLabel='';this.idleSerial=this.director.serial;
+  this.idleMoving=this.dozing=false;this.idleTime=0;
+  this.lastFriend=null;this.gazeLead=[0,0];this.aim=[0,0];this.witness=[];
+  this.carryTail=0;this.carryTip=0;
   this.starAt=this.startPat=this.patAt=this.wakeAt=this.sneezeAt=-100;
   this.exitAt=Infinity;this.lastAnim=t;this.lastSleep=0;this.wild=0;this.tossFrom=null;
   this.touchX=this.lean=0;this.anon=this.friendAmount=this.shy=this.readiness=0;this.guestAt=-100;this.anonPhase=0;
@@ -414,8 +481,10 @@ class Pet{
   this.readiness=soften(this.readiness,1-rise(.23,.74,t-m.lastStrike),11);
   this.anon=soften(this.anon,Number(t<m.anonUntil),t<m.anonUntil?12:8);
   this.anonPhase+=dt*(11+3*(m.anonLevel||0));
-  if((this.lastSleep||0)>.58&&m.sleep<this.lastSleep&&t-this.wakeAt>2)this.wakeAt=t;
-  this.lastSleep=m.sleep;
+  const idle=this.director.update(this,t);
+  this.dozing=idle.asleep>.61;
+  if(this.lastSleep>.58&&idle.asleep<this.lastSleep&&t-this.wakeAt>2)this.wakeAt=t;
+  this.lastSleep=idle.asleep;
   const a=t-this.starAt;
   const weight=1-rise(0,.175,t-this.exitAt);
   const cue=(start,peak,release,end)=>weight*pulse(start,peak,release,end,a);
@@ -432,7 +501,7 @@ class Pet{
   const sniff=pulse(.015,.28,.31,.48,noseTime),achoo=pulse(.325,.478,.509,.765,noseTime);
   const ring=noseTime>.48&&noseTime<1.37?sin((noseTime-.48)*22)*exp(-4.6*(noseTime-.48)):0;
   const sleepy=max(this.shy,achoo);
-  const type=m.drive*(1-act),sleep=m.sleep*(1-act),fond=m.nuzzle*(1-act);
+  const type=m.drive*(1-act),sleep=idle.asleep*(1-act),fond=m.nuzzle*(1-act);
   const smile=max(m.hello*(1-act),fond);
   const mad=m.rage*(1-act);
   this.wild=soften(this.wild,mad*max(.0,(m.frustration-1)/3),14);
@@ -443,7 +512,8 @@ class Pet{
   const heat=m.hunt*(1-act);
   const tail=m.pique*(1-act);
   const wake=t-this.wakeAt, shake=(wake<1?sin(wake*32)*exp(-wake*3.75)*.225:0);
-  const blink=max(...[.79,5.02,9.1].map(x=>pulse(x,x+.089,x+.119,x+.258,t%11.87)));
+  const eyelid=t+.273*sin(t*.807)+.167*cos(.361*t);
+  const blink=max(...[1.55,5.23,10.24,13.909,14.29].map(x=>pulse(x,x+.094,x+.147,x+.296,eyelid%18.57)));
   let breath=sin(2.844*t-.1+.128*cos(t*1.5))*(.033+.016*sleep);
   
   const positionX=-.086+.132*m.balance-.384*mouse, positionY=3.087+breath-.192*type-.106*bounce-.51*sleep+.118*smile+.112*look-.133*mad-.085*heat;
@@ -452,13 +522,16 @@ class Pet{
   let hx=positionX+sway+act*(.218*leap-.175*strafe)+.327*flick*sin(18.6*a-.5);
   let hy=positionY+.16*sniff-.32*achoo+.066*ring-.205*this.shy-.39*ready+.187*leap-.205*catchIt-.209*hit-.183*high+flick*.133;
   let hz=.296-.074*sniff+.235*achoo+.114*type+.195*sleep+.11*mouse+.05*mad+.18*leap+.125*fond;
+  hx+=idle.hx;hy+=idle.hy;hz+=idle.hz;
   const {trunk,bib,scarf,broach}=this.cat;
   trunk.position.set(hx*.694,(leap*.12)-.028*sleep,.0);
   trunk.rotation.z=-hx*.103;
   trunk.scale.y=1+(hy-3.197)*.339;
   trunk.scale.x=1-(hy-3.197)*.103;
-  scarf.rotation.z=.017*sin(t*2)+.08*m.balance-.08*sway;
-  broach.rotation.z=.047*sin(t*3.2)-.134*m.balance+.12*bounce-.381*leap+.35*flick*sin(19*a);
+  trunk.rotation.z+=idle.tilt*.29;
+  this.carryTail=soften(this.carryTail,idle.tilt,6);
+  scarf.rotation.z=-.31*this.carryTail+.017*sin(t*2)+.08*m.balance-.08*sway;
+  broach.rotation.z=.62*this.carryTail+.047*sin(t*3.2)-.134*m.balance+.12*bounce-.381*leap+.35*flick*sin(19*a);
   const {h,eyes,ears,brows,mouth,whisk,jaw}=this.face;
   const x0=layout.get('Enter').x,z0=layout.get('Enter').z;
   const start=[x0,.487,z0],A=[-2.431,3.53,1.881],B=[2.238,3.188,2.189],C=[.08,1.364,2.287],D=[-.021,1.54,2.394];
@@ -468,32 +541,42 @@ class Pet{
   
   const alignX=clamp((starPos[0]-hx)*.46+high*.115,-1,1);
   const alignY=clamp((starPos[1]-hy)*.762,-1,1);
-  const trackY=mix(mix(m.head[1],.07-.44*nudge,visit),alignY,act);
-  const trackX=mix(mix(m.head[0],-.74*(1-nudge),visit),alignX,act);
-  const tiltHead=tilt+sway*.79+shake+.198*high+.172*catchIt-.068*trackX+.272*flick*sin(18.6*a);
+  // Eyes lock on first. The head catches up, then the pendant and ears.
+  const goalX=clamp((idle.pos[0]-hx)*.49,-1,1);
+  const goalY=clamp((idle.pos[1]-hy)*.67,-1,1);
+  for(let i=0;i<2;i++){
+    this.gazeLead[i]=soften(this.gazeLead[i],i?goalY:goalX,26);
+    this.aim[i]=soften(this.aim[i],this.gazeLead[i],8.4);
+  }
+  const interest=idle.follow*(1-visit)*(1-act);
+  const trackY=mix(mix(mix(m.head[1],.07-.44*nudge,visit),alignY,act),this.aim[1],interest);
+  const trackX=mix(mix(mix(m.head[0],-.74*(1-nudge),visit),alignX,act),this.aim[0],interest);
+  const tiltHead=idle.tilt+tilt+sway*.79+shake+.198*high+.172*catchIt-.068*trackX+.272*flick*sin(18.6*a);
   h.position.set(hx,hy,hz);
-  h.rotation.set(-.211-.183*sniff+.37*achoo+.08*ring-.186*trackY+.099*type+.447*sleep-.15*smile+.051*bounce-.102*high+.021*mad,.321*trackX-.165*mouse+.207*flick*sin(18.6*a)+.10*sway,tiltHead,'YXZ');
-  const stretch=.026*leap-.039*ready-.045*hit+.012*breath-.021*bounce;
+  h.rotation.set(idle.nod-.211-.183*sniff+.37*achoo+.08*ring-.186*trackY+.099*type+.447*sleep-.15*smile+.051*bounce-.102*high+.021*mad,.321*trackX-.165*mouse+.207*flick*sin(18.6*a)+.10*sway,tiltHead,'YXZ');
+  const stretch=idle.stretch+.026*leap-.039*ready-.045*hit+.012*breath-.021*bounce;
   h.scale.set(1.032-.72*stretch+.041*achoo,1.019+stretch-.06*achoo,1.02);
   this.headAt.copy(h.position);
   for(let i=0;i<2;i++){
     let side=i?1:-1;
     let twitch=pulse(.0,.085,.135,.4,(t+i*2.23+.642)%4.04);
-    const flop=wild*.832+.366*achoo+.222*ring+.19*this.shy+.384*mad+.362*sleep+.23*fond+.24*ready+.34*hit+.21*type+.237*quiver;
+    const flop=idle.perk+wild*.832+.366*achoo+.222*ring+.19*this.shy+.384*mad+.362*sleep+.23*fond+.24*ready+.34*hit+.21*type+.237*quiver;
     ears[i].rotation.z=-side*(.037+flop-.081*act+.18*twitch+.025*sin(3.03*t+i))+.117*trackX;
     ears[i].rotation.x=-.105+side*.168*trackX-.165*sleep+.079*twitch-.12*leap;
     whisk[i].rotation.z=side*(.046*sin(3.29*t+i)+.133*smile-.148*mad-.09*sleep+.05*bounce);
     whisk[i].rotation.y=side*(.087*sleep-.145*heat);
-    const happy=max(smile,sleep,hit,catchIt*.99,sleepy);
+    const happy=max(idle.smile,idle.lid[i],smile,sleep,hit,catchIt*.99,sleepy);
     const opening=(1-.275*type-.168*wild-.143*ready)*(1-max(blink*(1-act),m.reliefBlink,happy));
-    eyes[i].paint[1]=clamp(.28+.49*act+.56*heat-.18*mad+.155*look);
+    eyes[i].paint[1]=clamp(.28+.31*idle.focus+.49*act+.56*heat-.18*mad+.155*look);
     eyes[i].paint[2]=max(sleep,sleepy);
     eyes[i].args=[mix(mix(m.gaze[0]*.221,-.218*(1-nudge),visit),alignX*.241,act)-side*(.052+.132*hug+.165*nudge),mix(mix(m.gaze[1]*.176-.021-.049*type,.02-.196*nudge,visit),alignY*.229,act),opening,clamp(mad*.911+type*.21+.23*ready)];
+    eyes[i].args[0]=mix(eyes[i].args[0],.269*this.gazeLead[0]-side*.056,interest);
+    eyes[i].args[1]=mix(eyes[i].args[1],.225*this.gazeLead[1]-.016,interest);
     brows[i].rotation.z=side*(.49*mad+.16*type-.18-.184*high);
     brows[i].position.y=.537+.069*act+.057*smile-.191*mad+.023*side*trackX;
     brows[i].position.z=front(.755,brows[i].position.y)+.032;
   }
-  const open=max(.32*sniff,.98*achoo,smile*.74,mad*.92,act*.68*(1-catchIt),.025*type,.38*look);
+  const open=max(idle.open,.32*sniff,.98*achoo,smile*.74,mad*.92,act*.68*(1-catchIt),.025*type,.38*look);
   jaw.visible=open>.085;jaw.scale.set(.62+.34*open,open,.72);
   if(a>=2.68){
     const crown=V(.124,1.7,.222).multiply(h.scale).applyQuaternion(h.quaternion).add(h.position).toArray();
@@ -515,24 +598,43 @@ class Pet{
   const fx=this.magic;
   fx.flyer.beat(t,1-.93*hug,.881*catchIt);
   const friend=fx.friend.body;
-  const settled=this.buddy&&!m.privacy&&!m.held.size&&!m.buttons&&t-m.lastInput>4.2&&a>5.47;
-  this.friendAmount=soften(this.friendAmount,Number(settled),settled?4.8:10.);
-  const show=m.privacy?0:max(visit,this.friendAmount)*(1-act);
+  const show=m.privacy?0:max(visit,idle.friend)*(1-act);
+  // Tail and companion share a tip in 3D. This also works looking from the side.
+  const beat=sin(t*2.27-.761+.21*sin(.53*t))+.2*sin(t*5.46);
+  const snap=sin((t-m.rageStart)*12.35)*tail;
+  const fy=(.984+.284*beat+.432*act-.291*sleep+.256*snap-.32*m.tailBeat)+idle.tail;
+  const tipx=2.291+.209*cos(t*2.47)+.155*snap-.081*high+idle.tip;
+  const tailTip=V(tipx-.168,1.115+fy*1.005+.087*beat,-.284+.155*snap);
+  const seat=V(tipx-.074,tailTip.y+.603,tailTip.z+.153);
   friend.visible=show>.002;
   if(friend.visible){
    // When the cat dozes the little star curls up between its ears.
    const home=V(.018,1.695,.097).multiply(h.scale).applyQuaternion(h.quaternion).add(h.position);
    const nose=V(-.206,-.343,1.90).multiply(h.scale).applyQuaternion(h.quaternion).add(h.position);
-   const drift=V(-2.46-.176*sin(1.87*t),3.27+.217*sin(2.56*t)+.44*achoo,.821+.13*cos(t*1.82));
-   const perch=rise(.03,.9,sleep);
+   const drift=pv(idle.pos);
+   const perch=idle.perch;
    drift.lerp(home,perch);
-   drift.y+=sin(PI*perch)*.92;
-   drift.z+=sin(PI*perch)*.82;
-   drift.lerp(nose,nudge);drift.y+=.291*sin(PI*nudge);
-   friend.position.copy(drift);friend.rotation.set(-.22,.29*cos(t*1.48),.19*sin(t*3.2)+achoo*.52-.22*perch);
-   friend.scale.setScalar(show*(.794+.149*visit-.16*perch));
-   fx.friend.beat(t,1-perch,perch);
-  }
+   drift.y+=sin(PI*perch)*1.315;
+   drift.z+=sin(PI*perch)*1.619;
+   drift.lerp(seat,idle.seat);
+   const cheek=V(idle.side*1.621,-.31,1.462).multiply(h.scale).applyQuaternion(h.quaternion).add(h.position);
+   drift.lerp(cheek,idle.cheek);
+   drift.y+=idle.cheek*.04*sin(4.49*idle.elapsed);
+   // When a user interrupts, the star folds at its current point. It must never
+   // re-cross the face to reach the neutral position before disappearing.
+   const out=this.director.game?.exit!=null;
+   if(out&&this.lastFriend)drift.copy(this.lastFriend);
+   this.lastFriend=drift.clone();
+   const path=V(-2.46-.176*sin(1.87*t),3.27+.217*sin(2.56*t)+.44*achoo,.821+.13*cos(t*1.82));
+   path.lerp(nose,nudge);path.y+=.291*sin(PI*nudge);
+   drift.lerp(path,visit);
+   const size=show*(.793+.149*visit-.128*perch+.096*idle.amount);
+   friend.position.copy(drift);
+   if(!out)friend.rotation.set(-.223,.29*cos(t*1.48),idle.tiltStar+idle.spin+achoo*.52-.22*perch);
+   friend.scale.setScalar(size);
+   fx.friend.beat(t,(1-idle.fold)*(.77+.21*cos(t*1.46)),idle.blink);
+  }else this.lastFriend=null;
+  this.idleEffects.update(idle,friend,h,dt,t);
   this.puffs.forEach((o,j)=>{
    const b=(noseTime-.396-.016*(j%4))/.586;
    o.visible=b>.005&&b<1;
@@ -569,9 +671,11 @@ class Pet{
     }
   });
   this.sparks.forEach((p,j)=>{
-   let v=(t-(this.startPat??-100)-j*.3)/1.331;
+   const fromPat=t-(this.startPat??-100);
+   const gift=idle.heart>0&&idle.amount>.001;
+   let v=((gift?idle.elapsed-idle.heart:fromPat)-j*.3)/1.331;
    p.visible=v>0&&v<1;
-   if(p.visible){let s=j%2?1:-1;p.position.set(s*(1.56+v*.53)+hx,3.998+v*1.25-j*.142,.96);p.rotation.set(-.32,0,-s*.189+.099*sin(t*5));p.scale.setScalar(.031+pow(sin(v*PI),.59)*(.751-.117*j));}
+   if(p.visible){let s=j%2?1:-1;p.position.set(s*(1.56+v*.53)+hx,3.998+v*1.25-j*.142,.96);p.rotation.set(-.32,0,-s*.189+.099*sin(t*5));p.scale.setScalar((gift?idle.amount:1)*(.031+pow(sin(v*PI),.59)*(.751-.117*j)));}
   });
   for(let i=0;i<2;i++){
    const side=i?1:-1,p=m.paws[i];
@@ -598,25 +702,26 @@ class Pet{
    let hold=cue(.874,1.32,2.82,3.29);
    let grasp=[side*(.726-.301*hug)+.204*leap+.061*catchIt, .60+.657*hug+.323*leap+.175*pulse(2.1,2.68,2.916,3.23,a),1.433+.701*hug];
    end=between(end,grasp,hold);
+   if(idle.paw[i]){
+     const {xyz,faceSpace,v}=idle.paw[i];
+     const target=faceSpace?pv(xyz).multiply(h.scale).applyQuaternion(h.quaternion).add(h.position).toArray():xyz;
+     end=between(end,target,v);
+   }
    end=between(end,[hx+side*.52,hy-.43,hz+1.42],this.shy);
    end=this.place(i,t,end,dt);
    let roll=side*(-.11-.30*hug+.135*u);
-   let pitch=-.205*hug+.036*wild-.47*this.shy;
+   let pitch=idle.palm[i]-.205*hug+.036*wild-.47*this.shy;
    this.arms[i].move([side*.787+hx*.83,1.418*trunk.scale.y,.535+hz*.34],end,u,roll,pitch);
   }
-  let beat=sin(t*2.27-.761)+.2*sin(t*5.46),snap=sin((t-m.rageStart)*12.35)*tail;
-  let fy=(.984+.284*beat+.432*act-.291*sleep+.256*snap-.32*m.tailBeat);
-  let tipx=2.291+.209*cos(t*2.47)+.155*snap-.081*high;
-  
   this.tail.shape([[.59,.462,-.644],[1.107,.363,-.771],[1.717,.375,-.769],[2.276,.579,-.755],
-   [2.647,.945+fy*.045,-.693],[2.776,1.123+fy*.363,-.624],[2.723,1.203+fy*.70,-.522],[2.538+(tipx-2.31)*.45,1.178+fy*.966,-.423],[tipx-.168,1.115+fy*1.005+.087*beat,-.284+.155*snap]]);
+   [2.647,.945+fy*.045,-.693],[2.776,1.123+fy*.363,-.624],[2.723,1.203+fy*.70,-.522],[2.538+(tipx-2.31)*.45,1.178+fy*.966,-.423],tailTip.toArray()]);
   const {mouse:mo,keys,wheel,cable}=this.desk;
   mo.position.set(-2.32+m.mouseOffset[0],.01-m.press[0]*.025,1.83+m.mouseOffset[1]);mo.rotation.y=-m.mouseOffset[0]*.72;
   wheel.rotation.x=m.wheelAngle*.098;
   let ox=mo.position.x,oz=mo.position.z;
   cable.shape([[ox+.43*sin(mo.rotation.y),.1,oz+.425],[ox-.036,.056,oz+.75],[-2.942,.052,2.759],[-3.09,.052,2.496],[-2.957,.048,2.098],[-2.83,.046,1.189],[-2.186,.044,.79],[-1.56,.049,1.47]]);
   for(let [key,def] of keys){
-    let amount=m.privacy?0:m.keyDepth(key,t);def.b.position.y=.271-.056*amount;let flash=[1,.66,.151];
+    let amount=m.privacy?0:max(m.keyDepth(key,t),idle.hit?.code===key?idle.hit.weight:0);def.b.position.y=.271-.056*amount;let flash=[1,.66,.151];
     def.c.forEach((value,i)=>def.b.paint[i]=mix(value,flash[i],amount));
   }
  }
@@ -625,6 +730,8 @@ class Pet{
   const yaw=settings.yaw??this.yaw,pitch=settings.pitch??this.pitch;
   const focus=V(settings.x??-.023,settings.y??2.503,settings.z??.56);
   let view=max(7.394,7.53/aspect)/(settings.zoom??this.zoom);if(settings.mini)view=max(view,7.394*h/(settings.size||240));
+  // Preserve the mouse cable margin when orbiting from high above a shoulder.
+  view*=1+.167*rise(.277,.629,pitch)*rise(.134,.58,abs(yaw));
   cam.top=view/2;cam.bottom=-cam.top;cam.right=cam.top*aspect;cam.left=-cam.right;
   const lift=(settings.offsetY||0)*view;cam.top+=lift;cam.bottom+=lift;
   const slide=(settings.offsetX||0)*view*aspect;cam.left-=slide;cam.right-=slide;cam.updateProjectionMatrix();
