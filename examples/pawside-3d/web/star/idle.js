@@ -222,7 +222,7 @@ function evaluate(g,clock,present,asleep){
     hx:0,hy:0,hz:0,tilt:0,nod:0,tiltStar:.16*sin(phase*2.7),spin:0,
     paw:[null,null],palm:[0,0],lid:[0,0],smile:0,open:0,perk:0,focus:0,stretch:0,
     fold:0,blink:0,tail:0,tip:0,perch:0,cheek:0,seat:0,asleep,
-    notes:[],heart:0,trail:0,sparks:0,hit:null,
+    notes:[],heart:0,trail:0,sparks:0,contact:null,squash:0,hit:null,
     elapsed:0,amount:0,side:1,variant:0,nap:0
   };
   if(!g)return pose;
@@ -241,34 +241,49 @@ function evaluate(g,clock,present,asleep){
   pose.focus=.69*k;
   if(g.id==='volley'){
     const swing=n=>beat(n,.41,.64);
-    const times=[1.32,2.56,3.77];
+    // Keep the sound's three downbeats. Load the palm before each launch
+    // and borrow that time from the flight, never from the next catch.
+    const times=[1.32,2.56,3.77],load=.115;
     const where=times.map((n,j)=>[side*(j%2?-1:1)*(1.38+.11*r),1.79+.085*j,1.99]);
-    let star=where[0],lift=0;
+    let star,lift=0;
     if(u<times[0]){
-      const a=ramp(0,1.32,u);
+      const a=ramp(0,times[0],u);
       star=lerp(rest,where[0],a);star[2]+=1.18*sin(PI*a);lift=.91*sin(PI*a);
-    }else if(u<3.77){
-      const j=u<2.56?0:1,v=(u-times[j])/(times[j+1]-times[j]);
+    }else if(u<times[2]){
+      const j=u<times[1]?0:1,start=times[j]+load;
+      const v=clamp((u-start)/(times[j+1]-start));
       star=lerp(where[j],where[j+1],v);
       lift=4*v*(1-v)*(2.63+.16*j)*r;star[2]+=.33*sin(PI*v);
     }else{
-      const v=ramp(3.77,5.52,u);star=lerp(where[2],rest,v);
+      const start=times[2]+load,flight=clamp((u-start)/(5.52-start));
+      const v=flight*(2-flight);star=lerp(where[2],rest,v);
       star[2]+=1.05*sin(PI*v);lift=1.83*sin(PI*v);
     }
     star[1]+=lift;
-    offer(1,star);
-    for(let j=0;j<3;j++){
+    for(let j=0;j<times.length;j++){
       const n=times[j],hand=j%2?1-i:i,d=(hand?1:-1),x=where[j][0];
+      const press=hold(n,n+.05,n+.064,n+load);
+      const spring=hold(n+.08,n+.165,n+.20,n+.32);
+      const dip=-.11*press;
+      star[1]+=dip;
+      pose.squash+=press-.55*spring;
+      pose.fold+=.72*press;pose.blink+=.83*press;
+      // The burst belongs to the point of contact, not the flying star.
+      const flash=hold(n,n+.047,n+.084,n+.32);
+      if(flash>0){pose.sparks=flash;pose.contact=where[j]}
       const z=hold(n-.61,n-.125,n+.18,n+.742);
       if(z>0){
         const arc=through(u,[n-.4,x-.11*d,1,1.52],[n-.14,x+.12*d,1.133+.087*j,1.87],
-          [n,x,where[j][1]-.45,1.996],[n+.151,x-.25*d,where[j][1]-.212,2.04],[n+.68,x*.61,1,1.52]);
-        reach(hand,z,arc,-.55);
+          [n,x,where[j][1]-.45,1.996],[n+load,x,where[j][1]-.45,1.996],
+          [n+.225,x-.25*d,where[j][1]-.16,2.04],[n+.68,x*.61,1,1.52]);
+        arc[1]+=dip;
+        reach(hand,z,arc,-.55+.10*press-.13*spring);
       }
       pose.hx+=d*.185*swing(n);pose.tilt-=d*.164*beat(n,.41,.73);
       pose.hy+=.16*beat(n+.12)-.147*beat(n-.16);
-      pose.perk+=.28*beat(n+.014);pose.sparks+=beat(n,.04,.39);
+      pose.perk+=.28*beat(n+.014);
     }
+    offer(1,star);
     pose.open=.64*hold(.82,1.45,4.27,5.13);
     pose.trail=hold(.33,.85,4.28,5.01);
     pose.tiltStar+=.25*sin(u*5.05);
@@ -407,7 +422,7 @@ function evaluate(g,clock,present,asleep){
   }
   // A completed turn is already neutral. Fading its angle would rewind it.
   for(const prop of ['hx','hy','hz','tilt','nod','open','perk','stretch','smile','tail','tip',
-    'fold','blink','perch','seat','cheek','nap','trail','sparks'])pose[prop]*=k;
+    'fold','blink','perch','seat','cheek','nap','trail','sparks','squash'])pose[prop]*=k;
   pose.lid[0]*=k;pose.lid[1]*=k;
   if(pose.hit)pose.hit.weight*=k;
   return pose;

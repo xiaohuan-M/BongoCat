@@ -120,3 +120,66 @@ test('typing takes control during peekaboo, held input blocks play and privacy h
   assert.equal(pet.idleAct, '');
   assert.equal(pet.magic.friend.body.visible, false);
 });
+
+test('all three volley beats sink with the receiving palm, then lift off in time with the audio', () => {
+  for (const [seed, side, fps] of [[9, 1, 30], [13, -1, 60]]) {
+    const pet = new Pet({ seed }), star = pet.magic.friend.body, hits = [];
+    const audio = new Conductor(name => { if (name.startsWith('paw/')) hits.push(pet.idleTime); });
+    const beats = [1.32, 2.56, 3.77].map(at => ({ at, caught: [], sent: [] }));
+    for (let n = 0; n <= 9 * fps; ++n) {
+      const t = n / fps;
+      pet.simulate(t);
+      audio.update(pet, t);
+      if (pet.idleAct !== 'volley') continue;
+      assert.equal(pet.m.lastInput + pet.m.hitSerial + pet.m.held.size, 0);
+      for (const [j, beat] of beats.entries()) {
+        const age = pet.idleTime - beat.at;
+        if (age < 0 || age >= .24) continue;
+        const hand = side * (j % 2 ? -1 : 1) > 0 ? 1 : 0;
+        const palm = pet.arms[hand].palm.position;
+        const ratio = star.scale.y / star.scale.x;
+        if (age < .10) {
+          assert.ok(star.visible && star.position.distanceTo(palm) < .49,
+            `missed paw at ${fps} fps, beat ${j}, age ${age}`);
+          beat.caught.push({ height: palm.y, ratio });
+        } else if (age > .165) {
+          beat.sent.push({ lift: star.position.y - palm.y, ratio });
+        }
+      }
+    }
+    assert.equal(hits.length, 3);
+    for (const [j, { at, caught, sent }] of beats.entries()) {
+      assert.ok(hits[j] >= at && hits[j] - at < 1.2 / fps);
+      assert.ok(caught.length >= 2 && caught.some(p => p.ratio < .82));
+      assert.ok(Math.max(...caught.map(p => p.height)) - Math.min(...caught.map(p => p.height)) > .04);
+      assert.ok(sent.some(p => p.lift > .73 && p.ratio > 1.08));
+    }
+  }
+});
+
+test('Enter in the studio cushions the star with both paws, rebounds and releases it', () => {
+  require('../web/star/studio-view.js');
+  const pet = new Pet({ seed: 23 }), { m, magic: { star } } = pet;
+  const view = Object.assign(Object.create(global.StarStudioView.prototype), { pet, draw() {} });
+  view.reset(0);
+  const beats = new Map();
+  for (let n = 0; n <= 3.3 * 60; ++n) {
+    const t = n / 60;
+    if (n === 12) { m.down('Enter', t); view.key('Enter', t); }
+    if (n === 18) m.up('Enter', t);
+    m.step(t, true);
+    view.render(m, t);
+    if (![116, 121, 129, 157, 164, 180].includes(n - 12)) continue;
+    assert.ok(star.visible);
+    const [left, right] = pet.arms.map(arm => arm.palm.position);
+    if (n - 12 === 121) {
+      assert.ok(left.x < star.position.x && star.position.x < right.x);
+      assert.ok(Math.max(left.distanceTo(star.position), right.distanceTo(star.position)) < .6);
+    }
+    beats.set(n - 12, { y: (left.y + right.y) / 2, ratio: star.scale.y / star.scale.x });
+  }
+  assert.ok(beats.get(121).ratio < .82 && beats.get(121).y < beats.get(116).y - .09);
+  assert.ok(beats.get(129).ratio > 1.08 && beats.get(129).y > beats.get(121).y + .08);
+  assert.ok(beats.get(164).y > beats.get(157).y + .18);
+  assert.equal(beats.get(180).ratio, 1);
+});

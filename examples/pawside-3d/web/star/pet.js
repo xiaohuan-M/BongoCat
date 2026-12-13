@@ -294,6 +294,11 @@ function arc(t,t1,t2,a,b,h){
  let u=clamp((t-t1)/(t2-t1)),q=between(a,b,u);
  q[1]+=h*4*u*(1-u);return q;
 }
+// Positive compresses the star in its own axes; negative stretches on release.
+// Derive all axes from this frame's base size so interruptions leave no residue.
+function starShape(body,size,press){
+ body.scale.set(size*(1+.11*press),size*(1-.175*press),size*(1+.08*press));
+}
 // Small, reusable meshes for the companion's music, glints and dreams.
 function companions(root){
  const groupFX=group(root),note=group(groupFX),zz=group(groupFX);
@@ -338,7 +343,7 @@ function companions(root){
    g.visible=f.sparks>.006&&friend.visible;
    if(!g.visible)return;
    const theta=TAU*i/6+.163*f.elapsed,dist=.45+.38*(1-f.sparks);
-   g.position.copy(friend.position);g.position.x+=dist*cos(theta);g.position.y+=dist*sin(theta);
+   g.position.set(...f.contact);g.position.x+=dist*cos(theta);g.position.y+=dist*sin(theta)-.19;
    g.position.z+=.28;g.rotation.set(-.32,0,theta+.64);g.scale.setScalar(f.sparks);
   });
   // A single small dream now and then; the sleep hold itself stays quiet.
@@ -510,6 +515,10 @@ class Pet{
   const hug=cue(1.48,1.90,2.69,3.06),high=cue(2.67,3.36,4.21,4.68);
   const flick=cue(3.88,4.12,4.32,4.69),hit=cue(3.33,3.48,3.52,3.8);
   const strafe=cue(.48,.96,1.04,1.673);
+  // Enter: absorb the landing together, settle, then dip before the crown toss.
+  const cushion=cue(1.943,2.014,2.046,2.19),rebound=cue(2.046,2.155,2.19,2.36);
+  const load=cue(2.51,2.606,2.625,2.68),send=cue(2.632,2.714,2.745,2.936);
+  const give=-.135*cushion+.134*rebound-.113*load;
   const visitAge=t-this.guestAt;
   const visit=pulse(.02,.48,2.53,3.22,visitAge);
   const nudge=pulse(.43,1.11,1.18,1.82,visitAge);
@@ -559,6 +568,7 @@ class Pet{
   let starPos= a<.808? arc(a,.139,.808,start,A,.88):a<1.486?arc(a,.808,1.486,A,B,1.52):
    a<1.989?arc(a,1.486,1.989,B,C,.40):a<2.68?arc(a,1.989,2.68,C,D,-.057):arc(a,2.68,3.457,D,E,.521);
   
+  starPos[1]+=give+.15*cue(1.82,1.977,2.25,2.54);
   // Resolve the release once for the eye shader and the flying prop.
   // The head lags behind the gaze. The flight starts at the last real crown pose.
   const launched=a>=4.177&&a<5.3;
@@ -665,7 +675,7 @@ class Pet{
    const size=show*(.793+.149*visit-.128*perch+.096*idle.amount);
    friend.position.copy(drift);
    if(!out)friend.rotation.set(-.223,.29*cos(t*1.48),idle.tiltStar+idle.spin+achoo*.52-.22*perch);
-   friend.scale.setScalar(size);
+   starShape(friend,size,idle.squash);
    fx.friend.beat(t,(1-idle.fold)*(.77+.21*cos(t*1.46)),idle.blink);
   }else this.lastFriend=null;
   this.idleEffects.update(idle,friend,h,dt,t);
@@ -686,7 +696,7 @@ class Pet{
   fx.star.position.set(...starPos);
   fx.star.rotation.set(-.211,.447*sin(a*7.5),a<1.99?-.216-TAU*1.65*(1-rise(.139,1.99,a)):a<2.68?-.216+.099*sin((a-1.99)*TAU/.69):a<3.457?mix(-.216,tiltHead-.183,rise(2.68,3.457,a))+TAU*rise(2.68,3.457,a):a>4.177?(this.releaseAngle??0)+7*(a-4.177):tiltHead-.183);
   let starScale=weight*(1+.109*hug)*rise(.135,.32,a)*(1-rise(4.748,4.853,a))*(1-.133*hit+.045*sin(11.28*a));
-  fx.star.scale.setScalar(max(.001,starScale));
+  starShape(fx.star,max(.001,starScale),cushion-.55*rebound+.42*load-.62*send);
   fx.halo.scale.setScalar(starScale*.94+.016);fx.halo.position.copy(fx.star.position);fx.halo.position.z+=.117;
   fx.flecks.forEach((m,i)=>{
     let burst=i<10?1.934:4.74;
@@ -735,6 +745,7 @@ class Pet{
    if(i===1)end=between(end,[.712,.59+abs(sin(t*11.4))*.251,1.52],wild*.742);
    let hold=cue(.874,1.32,2.82,3.29);
    let grasp=[side*(.726-.301*hug)+.204*leap+.061*catchIt, .60+.657*hug+.323*leap+.175*pulse(2.1,2.68,2.916,3.23,a),1.433+.701*hug];
+   grasp[1]+=give+.207*send;
    end=between(end,grasp,hold);
    if(idle.paw[i]){
      const {xyz,faceSpace,v}=idle.paw[i];
