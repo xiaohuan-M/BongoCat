@@ -1,0 +1,92 @@
+[
+  {
+    "id": "vitality",
+    "order": 0,
+    "goal": "用静止网格复用、视线与呼吸修复、星星邀请改善生命感",
+    "when": [
+      "spin",
+      "exit",
+      "gaze",
+      "S04",
+      "S05",
+      "S06",
+      "S08",
+      "S09",
+      "S10",
+      "earTiming",
+      "sleepEars",
+      "blinkTiming",
+      "lids",
+      "breath",
+      "story"
+    ],
+    "plan": "从原始基线重建，按投影大小选取网格密度并复用静止鼠标线，分别检查三项专项和固定的 14 个场景，维持性能与回归门禁。",
+    "files": [
+      "web/star/pet.js",
+      "web/star/idle.js",
+      "web/star/studio-view.js",
+      "web/star/app.js"
+    ]
+  },
+  {
+    "id": "tracking",
+    "order": 1,
+    "goal": "让猫看着星星落下，消除星星反转与退场跳跃，平滑打断",
+    "when": [
+      "spin",
+      "exit",
+      "gaze",
+      "S04",
+      "S05",
+      "S06",
+      "S08",
+      "S09",
+      "S10"
+    ],
+    "plan": "统一抛物线与视线目标，整圈角度独立于权重，切换时保留姿态，自动奖励不重置输入时间。",
+    "files": [
+      "web/star/pet.js",
+      "web/star/idle.js",
+      "web/star/studio-view.js",
+      "web/star/app.js"
+    ]
+  },
+  {
+    "id": "rest",
+    "order": 2,
+    "goal": "减弱深睡耳抖，区分睡眠呼吸，打散眨眼周期",
+    "when": [
+      "earTiming",
+      "sleepEars",
+      "blinkTiming",
+      "lids",
+      "breath"
+    ],
+    "plan": "针对清醒和熟睡分别驱动节奏，按注意力调整耳朵。",
+    "files": [
+      "web/star/pet.js"
+    ]
+  },
+  {
+    "id": "story",
+    "order": 3,
+    "goal": "在两次玩耍间加入星星发起、猫咪回应的邀请",
+    "when": [
+      "story"
+    ],
+    "plan": "结合上一轮活动、性格和状态选定下个目标，给动作加可取消的预备信号。",
+    "files": [
+      "web/star/idle.js"
+    ]
+  },
+  {
+    "id": "device",
+    "order": 4,
+    "goal": "复核原生窗口、长时间稳定性、真实显示延迟和偏好",
+    "when": [
+      "platform"
+    ],
+    "plan": "在 Windows 和 macOS 实机执行桌面验收，保留匿名化数据。",
+    "files": []
+  }
+]

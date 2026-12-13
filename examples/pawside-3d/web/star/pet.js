@@ -8,6 +8,9 @@ const rgb=hex=>[hex>>16&255,hex>>8&255,hex&255].map(x=>x/255);
 const ink=0x332c42,dark=0x282535,blue=0x78879f,slate=0x6b7890,lite=0xb0c1d1,cream=0xfff9e8,
  gold=0xffbd3d,pink=0xf78976,green=0x168982,deep=0x215161,foam=0x83dac5;
 const ball=new T.SphereGeometry(1,26,18),tiny=new T.SphereGeometry(1,14,10),plane=new T.PlaneGeometry(2,2);
+// Lower tessellation only for subpixel curves at desk scale.
+ball.compact=new T.SphereGeometry(1,16,12);
+tiny.compact=new T.SphereGeometry(1,10,8);
 function group(parent,x=0,y=0,z=0){
  const g=new T.Object3D();g.position.set(x,y,z);if(parent)parent.add(g);return g;
 }
@@ -69,13 +72,13 @@ function tuft(parent,c,origin,vector,width,depth,bulge=0,o=0){
 function shadow(parent,x,y,z,w,d,str=.28,c=0x713832,fall=2){
  const m=obj(parent,plane,c,x,y,z,2,[str,fall,0,0],0,3);m.rotation.x=-PI/2;m.scale.set(w,d,1);return m;
 }
-function roundBox(w,h,d,r,bevel=.026){
+function roundBox(w,h,d,r,bevel=.026,steps=5){
  const a=w/2,b=d/2,geo=[];
  const rings=[[-h/2,bevel],[-h/2+.29*bevel,.29*bevel],[-h/2+bevel,0],[h/2-bevel,0],[h/2-.29*bevel,.29*bevel],[h/2,bevel]];
- for(let [y,p] of rings){let pts=[];for(let j=0;j<4;j++)for(let l=0;l<=5;l++){let ang=(j+l/5)*PI/2;
+ for(let [y,p] of rings){let pts=[];for(let j=0;j<4;j++)for(let l=0;l<=steps;l++){let ang=(j+l/steps)*PI/2;
    pts.push([(j<2?1:-1)*(a-r)+(r-p)*sin(ang),y,(j==0||j==3?1:-1)*(b-r)+(r-p)*cos(ang)]);}geo.push(pts);}
- const q=grid(24,rings.length+1,(u,v,j,i)=>{
-  let pt=geo[clamp(j-1,0,rings.length-1)][i%24];
+ const count=4*(steps+1),q=grid(count,rings.length+1,(u,v,j,i)=>{
+  let pt=geo[clamp(j-1,0,rings.length-1)][i%count];
   if(j===0||j===rings.length+1)return [pt[0]*.0001,pt[1],pt[2]*.0001];return pt;});return q;
 }
 function badge(parent,r,depth,c,o,points=4,inner=.51,round=.14){
@@ -97,7 +100,11 @@ function desk(root){
  for(let key of layout.values()){
   const special=['Escape','Backspace','Enter','Space'].indexOf(key.code),edge=key.width>.29||key.code.startsWith('Arrow');
   const c=[pink,0xff9b82,gold,0x8fdcc8][special]||(edge?0xa5d9d4:cream);
-  const w=key.width;if(!types.has(w))types.set(w,roundBox(w,.143,.238,.043,.025));
+  const w=key.width;if(!types.has(w)){
+   const keycap=roundBox(w,.143,.238,.043,.025);
+   keycap.compact=roundBox(w,.143,.238,.043,.025,2);
+   types.set(w,keycap);
+  }
   let b=obj(board,types.get(w),c,key.x-.42,.271,key.z-1.89,5,[key.index,3.84,.93/w,(special===0||special===1)?1:0],0);
   keys.set(key.code,{key,b,c:rgb(c)});
  }
@@ -121,7 +128,7 @@ function front(x,y){
 }
 // Extend the actual skin near the sides. A soft ridge followed by a shorter
 // ridge reads as long hair in silhouette, and does not float off in profile.
-function headGeo(){return grid(108,116,(u,v)=>{
+function headGeo(cols=108,rows=116){return grid(cols,rows,(u,v)=>{
  const a=TAU*u,y=HY*sin((v-.5)*PI),[w,d,z]=slice(y),q=cos(a);
  const edge=exp(-((q-.046)**2)/.109);
  const ridge=(center,spread)=>exp(-(((y-center-.046*cos(q*5.3))/spread)**2));
@@ -380,7 +387,7 @@ class Pet{
    this.coat=0;this.resetPose(0);this.headAt=V();this.yaw=.135;this.pitch=.33;this.zoom=1;this.mini=false;
  }
  resetPose(t=0){
-  this.director.reset(t);
+  this.director.reset(t);this.coverFrom=null;this.idleGoal='';
   this.idleAct=this.idleLabel='';this.idleSerial=this.director.serial;
   this.idleMoving=this.dozing=false;this.idleTime=0;
   this.lastFriend=null;this.gazeLead=[0,0];this.aim=[0,0];this.witness=[];
@@ -390,11 +397,13 @@ class Pet{
   this.touchX=this.lean=0;this.anon=this.friendAmount=this.shy=this.readiness=0;this.guestAt=-100;this.anonPhase=0;
   this.flights=[{queue:[]},{queue:[]}];this.lastHit=0;
  }
- star(t){
+ star(t,automatic=false){
   if(this.m.privacy||t-this.starAt<.45)return;
   if(t-this.starAt<4.85&&this.exitAt===Infinity)return;
   this.starAt=t;this.exitAt=Infinity;this.tossFrom=null;
-  this.m.lastInput=t;this.m.mouseUntil=t;this.m.huntUntil=t;
+  // A gift must not reset the post-typing blink's clock.
+  if(!automatic)this.m.lastInput=t;
+  this.m.mouseUntil=t;this.m.huntUntil=t;
  }
  cancelStar(t){
   if(t-this.starAt>=0&&t-this.starAt<5.15&&this.exitAt===Infinity)this.exitAt=t;
@@ -473,7 +482,15 @@ class Pet{
   if(!this.flights||t<this.lastAnim)this.resetPose(t);
   const dt=clamp(t-this.lastAnim,0,.12);this.lastAnim=t;
   if(m.privacy){
-   if(!this.privatePose){this.resetPose(t);this.privatePose=true}
+   if(!this.privatePose){
+    // Forget input immediately. Retain only the visible head transform for the cover.
+    const h=this.face.h;
+    this.resetPose(t);this.privatePose=true;
+    if(this.headAt.lengthSq()>0){
+     this.coverFrom={at:t,pos:h.position.clone(),rot:h.quaternion.clone()};
+     for(const slot of this.flights)slot.ready=true;
+    }
+   }
   }else {this.privatePose=false;this.plan(t)}
   const soften=(a,b,k)=>mix(a,b,1-exp(-k*dt));
   this.shy=soften(this.shy,+m.privacy,16);
@@ -512,9 +529,12 @@ class Pet{
   const heat=m.hunt*(1-act);
   const tail=m.pique*(1-act);
   const wake=t-this.wakeAt, shake=(wake<1?sin(wake*32)*exp(-wake*3.75)*.225:0);
-  const eyelid=t+.273*sin(t*.807)+.167*cos(.361*t);
-  const blink=max(...[1.55,5.23,10.24,13.909,14.29].map(x=>pulse(x,x+.094,x+.147,x+.296,eyelid%18.57)));
-  let breath=sin(2.844*t-.1+.128*cos(t*1.5))*(.033+.016*sleep);
+  // Offset each blink within its own window without drawing from the director.
+  const cycle=Math.floor(t/4.27),lid=t%4.27-1.76-.92*sin(2.391*cycle-.71)-.41*sin(1.395*cycle);
+  const blink=max(pulse(0,.1,.152,.32+.047*sin(cycle*1.69),lid),
+    cos(cycle*1.827+.63)>.87?pulse(.41,.5,.54,.685,lid):0)*(1-idle.focus);
+  const breath=mix(sin(2.844*t-.1+.128*cos(t*1.5))*(.033+.003*sin(.71*t)),
+    sin(1.94*t+.19*sin(.63*t))*(.045+.004*sin(.49*t)),sleep);
   
   const positionX=-.086+.132*m.balance-.384*mouse, positionY=3.087+breath-.192*type-.106*bounce-.51*sleep+.118*smile+.112*look-.133*mad-.085*heat;
   const sway=fond*(.125*sin(6.6*t)+.13*this.lean);
@@ -539,6 +559,14 @@ class Pet{
   let starPos= a<.808? arc(a,.139,.808,start,A,.88):a<1.486?arc(a,.808,1.486,A,B,1.52):
    a<1.989?arc(a,1.486,1.989,B,C,.40):a<2.68?arc(a,1.989,2.68,C,D,-.057):arc(a,2.68,3.457,D,E,.521);
   
+  // Resolve the release once for the eye shader and the flying prop.
+  // The head lags behind the gaze. The flight starts at the last real crown pose.
+  const launched=a>=4.177&&a<5.3;
+  if(launched){
+    const swing=sin(clamp((a-4.177)/.646)*PI);
+    starPos=arc(a,4.177,4.823,this.tossFrom||E,[-2.57,.782,1.73],.776);
+    starPos[0]-=.447*swing;starPos[2]+=1.16*swing;
+  }
   const alignX=clamp((starPos[0]-hx)*.46+high*.115,-1,1);
   const alignY=clamp((starPos[1]-hy)*.762,-1,1);
   // Eyes lock on first. The head catches up, then the pendant and ears.
@@ -549,19 +577,29 @@ class Pet{
     this.aim[i]=soften(this.aim[i],this.gazeLead[i],8.4);
   }
   const interest=idle.follow*(1-visit)*(1-act);
-  const trackY=mix(mix(mix(m.head[1],.07-.44*nudge,visit),alignY,act),this.aim[1],interest);
-  const trackX=mix(mix(mix(m.head[0],-.74*(1-nudge),visit),alignX,act),this.aim[0],interest);
+  this.lookX=launched?soften(this.lookX??alignX,alignX,14):alignX;
+  this.lookY=launched?soften(this.lookY??alignY,alignY,14):alignY;
+  const trackY=mix(mix(mix(m.head[1],.07-.44*nudge,visit),this.lookY,act),this.aim[1],interest);
+  const trackX=mix(mix(mix(m.head[0],-.74*(1-nudge),visit),this.lookX,act),this.aim[0],interest);
   const tiltHead=idle.tilt+tilt+sway*.79+shake+.198*high+.172*catchIt-.068*trackX+.272*flick*sin(18.6*a);
   h.position.set(hx,hy,hz);
   h.rotation.set(idle.nod-.211-.183*sniff+.37*achoo+.08*ring-.186*trackY+.099*type+.447*sleep-.15*smile+.051*bounce-.102*high+.021*mad,.321*trackX-.165*mouse+.207*flick*sin(18.6*a)+.10*sway,tiltHead,'YXZ');
   const stretch=idle.stretch+.026*leap-.039*ready-.045*hit+.012*breath-.021*bounce;
   h.scale.set(1.032-.72*stretch+.041*achoo,1.019+stretch-.06*achoo,1.02);
+  if(this.coverFrom){
+    const c=this.coverFrom,r=rise(0,.155,t-c.at);
+    h.position.lerp(c.pos,1-r);h.quaternion.slerp(c.rot,1-r);
+    if(r>=1||!m.privacy)this.coverFrom=null;
+  }
   this.headAt.copy(h.position);
   for(let i=0;i<2;i++){
     let side=i?1:-1;
-    let twitch=pulse(.0,.085,.135,.4,(t+i*2.23+.642)%4.04);
+    const attention=.72+.23*side*trackX+.11*interest-.08*this.director.fatigue;
+    const earTime=t+.82+i*2.23+.73*sin(.51*t+i)+.39*sin(.36*t);
+    const twitch=mix(attention*pulse(0,.11,.16,.43,earTime%(4.78+.26*i)),
+      .21*pulse(0,.18,.23,.58,(t+7*i+1.2*sin(.48*t+i))%14.9),sleep);
     const flop=idle.perk+wild*.832+.366*achoo+.222*ring+.19*this.shy+.384*mad+.362*sleep+.23*fond+.24*ready+.34*hit+.21*type+.237*quiver;
-    ears[i].rotation.z=-side*(.037+flop-.081*act+.18*twitch+.025*sin(3.03*t+i))+.117*trackX;
+    ears[i].rotation.z=-side*(.037+flop-.081*act+.18*twitch+(.025-.021*sleep)*sin(3.03*t+i))+.117*trackX;
     ears[i].rotation.x=-.105+side*.168*trackX-.165*sleep+.079*twitch-.12*leap;
     whisk[i].rotation.z=side*(.046*sin(3.29*t+i)+.133*smile-.148*mad-.09*sleep+.05*bounce);
     whisk[i].rotation.y=side*(.087*sleep-.145*heat);
@@ -578,7 +616,7 @@ class Pet{
   }
   const open=max(idle.open,.32*sniff,.98*achoo,smile*.74,mad*.92,act*.68*(1-catchIt),.025*type,.38*look);
   jaw.visible=open>.085;jaw.scale.set(.62+.34*open,open,.72);
-  if(a>=2.68){
+  if(a>=2.68&&a<4.177){
     const crown=V(.124,1.7,.222).multiply(h.scale).applyQuaternion(h.quaternion).add(h.position).toArray();
     if(a<3.457){
       let u=clamp((a-2.68)/.777);
@@ -589,10 +627,6 @@ class Pet{
       starPos=crown;
       starPos[1]+=.125*sin(rise(3.457,3.707,a)*PI);
       this.tossFrom=[...starPos];this.releaseAngle=tiltHead-.183;
-    }else{
-      starPos=arc(a,4.177,4.823,this.tossFrom||crown,[-2.57,.782,1.73],.776);
-      starPos[0]-=.447*sin(clamp((a-4.177)/.646)*PI);
-      starPos[2]+=1.16*sin(clamp((a-4.177)/.646)*PI);
     }
   }
   const fx=this.magic;
@@ -719,7 +753,12 @@ class Pet{
   mo.position.set(-2.32+m.mouseOffset[0],.01-m.press[0]*.025,1.83+m.mouseOffset[1]);mo.rotation.y=-m.mouseOffset[0]*.72;
   wheel.rotation.x=m.wheelAngle*.098;
   let ox=mo.position.x,oz=mo.position.z;
-  cable.shape([[ox+.43*sin(mo.rotation.y),.1,oz+.425],[ox-.036,.056,oz+.75],[-2.942,.052,2.759],[-3.09,.052,2.496],[-2.957,.048,2.098],[-2.83,.046,1.189],[-2.186,.044,.79],[-1.56,.049,1.47]]);
+  // Cable path depends only on mouse translation and yaw (derived from x).
+  // Ignore stationary and button-only frames. Keep the same mesh and UVs.
+  if(ox!==this.cableX||oz!==this.cableZ){
+    this.cableX=ox;this.cableZ=oz;
+    cable.shape([[ox+.43*sin(mo.rotation.y),.1,oz+.425],[ox-.036,.056,oz+.75],[-2.942,.052,2.759],[-3.09,.052,2.496],[-2.957,.048,2.098],[-2.83,.046,1.189],[-2.186,.044,.79],[-1.56,.049,1.47]]);
+  }
   for(let [key,def] of keys){
     let amount=m.privacy?0:max(m.keyDepth(key,t),idle.hit?.code===key?idle.hit.weight:0);def.b.position.y=.271-.056*amount;let flash=[1,.66,.151];
     def.c.forEach((value,i)=>def.b.paint[i]=mix(value,flash[i],amount));
@@ -741,8 +780,12 @@ class Pet{
   const params=[...vp.elements,...dir.toArray(),view,w,h,t,this.dark,...this.arms.flatMap(a=>[...a.palm.position.toArray(),1]),...this.headAt.toArray(),this.coat];
   let geo=new Set(),opaque=[],alpha=[],outline=[];
   this.back.visible=!settings.cutout;
+  // Choose by projected pixels per unit. Keep animation, shaders and outlines identical.
+  const compact=h/view<56;
+  if(compact)this.face.skin.geom.compact??=headGeo(56,76);
   this.scene.traverseVisible(m=>{
-   const g=m.geom;if(!g)return;geo.add(g);
+   if(!m.geom)return;
+   const g=compact && m.geom.compact || m.geom;geo.add(g);
    (m.flags&1?alpha:opaque).push({geo:g,flags:m.flags,data:[...m.matrixWorld.elements,...m.paint,...m.args]});
    if(m.ink>0)outline.push({geo:g,flags:4,data:[...m.matrixWorld.elements,.176,.152,.223,-1,m.ink,0,0,0]});
   });

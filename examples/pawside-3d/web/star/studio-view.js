@@ -70,11 +70,11 @@
       this.burst = this.previousFast = -Infinity;
       this.busyUntil = Math.min(this.busyUntil, t + .35);
     }
-    act(action, t, side = .45) {
+    act(action, t, side = .45, automatic = false) {
       if (this.pet.m.privacy) return;
       this.burst = this.previousFast = -Infinity;
       if (action === 'chase') {
-        this.pet.star(t);
+        this.pet.star(t, automatic);
         this.busyUntil = t + 5.4;
         this.nextGift = t + 20;
       } else {
@@ -110,7 +110,7 @@
         this.burst = -Infinity;
         if (this.automatic && recent && t >= this.nextGift && !motion.privacy &&
             !motion.held.size && !motion.buttons && !motion.petTrail &&
-            t - motion.lastInput > .53) this.act('chase', t);
+            t - motion.lastInput > .53) this.act('chase', t, undefined, true);
       }
       // advance() has already stepped the shared motion driver exactly once.
       this.pet.simulate(t, true);

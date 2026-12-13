@@ -1,0 +1,9 @@
+{
+ "objective":"improve_pet_vitality", "max_iterations":5,"max_retries_per_task":2,
+ "target_score":90,"stagnation_patience":2,"require_evidence":true,
+ "require_regression_tests":true,"allow_test_threshold_changes":false,
+ "allow_auto_merge":false,"allow_auto_release":false,"allow_remote_push":false,
+ "max_wall_seconds":2400,"max_model_calls":0,"max_cost":0,"max_output_MiB":650,
+ "min_tests":55,"max_relative_regression":{"frame_p95_ms":0.25,"cpu_seconds":0.2,"peak_rss_sum_MiB":0.2,"readback_fps":0.2},
+ "weights":{"visual":20,"animation":25,"autonomy":25,"interaction":15,"performance":10,"product":5}
+}

@@ -1,0 +1,23 @@
+{
+  "web/star/pet.js": {
+    "before": "196f24e46c83bc8edbd5ce179f6cd439a2ce0fd6a36d4fe309c52a8caf02e785",
+    "after": "6aac5172a69006cad1d4b1a7d6d3db00fa7de81f863b7ca6de1a4ceb6e1206a1",
+    "changes": [
+      [
+        524,
+        527,
+        "  // Offset each blink within its own window without drawing from the director.\n  const cycle=Math.floor(t/4.27),lid=t%4.27-1.76-.92*sin(2.391*cycle-.71)-.41*sin(1.395*cycle);\n  const blink=max(pulse(0,.1,.152,.32+.047*sin(cycle*1.69),lid),\n    cos(cycle*1.827+.63)>.87?pulse(.41,.5,.54,.685,lid):0)*(1-idle.focus);\n  const breath=mix(sin(2.844*t-.1+.128*cos(t*1.5))*(.033+.003*sin(.71*t)),\n    sin(1.94*t+.19*sin(.63*t))*(.045+.004*sin(.49*t)),sleep);\n"
+      ],
+      [
+        586,
+        587,
+        "    const attention=.72+.23*side*trackX+.11*interest-.08*this.director.fatigue;\n    const earTime=t+.82+i*2.23+.73*sin(.51*t+i)+.39*sin(.36*t);\n    const twitch=mix(attention*pulse(0,.11,.16,.43,earTime%(4.78+.26*i)),\n      .21*pulse(0,.18,.23,.58,(t+7*i+1.2*sin(.48*t+i))%14.9),sleep);\n"
+      ],
+      [
+        588,
+        589,
+        "    ears[i].rotation.z=-side*(.037+flop-.081*act+.18*twitch+(.025-.021*sleep)*sin(3.03*t+i))+.117*trackX;\n"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "web/star/idle.js": {
+    "before": "3c070af3a48d0f3b537bd8a0166c6be14505c698629142658af21433ebfdd9e0",
+    "after": "6d9c499869d28b64b71458b89928ae817f546bec120149c11f90ff3de29e85df",
+    "changes": [
+      [
+        31,
+        31,
+        "// Only rehearse the next trick after a completed game. Rest and first\n// encounters keep their own timing and don't need an invitation.\nconst callLength=2.25;\nconst theme=id=>id==='tune'?'keys':['cradle','snuggle','stretch'].includes(id)?'close':'chase';\n"
+      ],
+      [
+        52,
+        53,
+        "    this.watch=0;this.sleep=0;this.call=null;\n"
+      ],
+      [
+        70,
+        71,
+        "      let weight=prefs.weights[i]*(1+.17*gap)*(favourites.includes(id)?3:1);\n      if(this.rounds){\n        // Derived from this wake cycle and the last interaction only. Don't\n        // persist any input history or advance randomness while animating.\n        const energy=clamp(1-this.rounds/this.restAt-.11*this.fatigue);\n        const affection=clamp(1-(t-p.patAt)/35);\n        const curiosity=clamp(gap/8+.35*Number(theme(id)!==theme(this.recent[0])));\n        if(theme(id)==='chase')weight*=.53+energy+.45*curiosity;\n        else if(theme(id)==='keys')weight*=.76+.55*curiosity+clamp(1-(t-p.m.lastSprint)/28);\n        else weight*=1.48-.69*energy+(id==='stretch'?0:1.8*affection);\n      }\n      return weight;\n"
+      ],
+      [
+        78,
+        79,
+        "    const id=this.rounds>=this.restAt?'nap':(this.call?.goal??this.choose(p,t)),nap=id==='nap';\n    this.call=null;\n"
+      ],
+      [
+        138,
+        138,
+        "    // A cancellation discards the goal immediately. Let the last visible\n    // position shrink in place instead of flying back across the cat.\n    if(m.privacy)this.call=null;\n    if(this.call){\n      if(changed||blocked)this.call.fade??=0;\n      if(this.call.fade!=null){\n        this.call.fade+=dt;\n        if(this.call.fade>=.37)this.call=null;\n      }\n    }\n    if(!blocked&&!changed&&!g&&this.next>=0&&this.rounds>0&&this.rounds<this.restAt&&\n       this.next-this.since<=callLength){\n      this.call??={goal:this.choose(p,t)};\n      this.call.age=callLength+this.since-this.next;\n    }\n"
+      ],
+      [
+        139,
+        139,
+        "    p.idleGoal=this.call&&this.call.fade==null?this.call.goal:'';\n"
+      ],
+      [
+        143,
+        144,
+        "    p.idleMoving=!!this.call||!!g&&(g.id!=='nap'||g.exit!=null||g.local<3.3||g.local>g.duration-3.8);\n"
+      ],
+      [
+        149,
+        150,
+        "    const pose=evaluate(g,this.clock,this.watch,this.sleep);\n    if(this.call)invite(pose,this.call);\n    return pose;\n"
+      ],
+      [
+        154,
+        154,
+        "function invite(pose,call){\n  const u=call.age,kind=theme(call.goal);\n  const fade=1-ramp(0,.23,call.fade??0);\n  const approach=pulse(0,.53,1.58,callLength,u);\n  const glance=pulse(.31,.72,1.74,callLength,u)*fade;\n  const lean=pulse(.56,1.03,1.63,callLength,u)*fade;\n  const reply=pulse(.89,1.34,1.56,2.18,u)*fade;\n  const tap=pulse(.52,.70,.73,.9,u)+pulse(.95,1.14,1.17,1.37,u);\n  const keys=kind==='keys',close=kind==='close';\n  // Stay outside the left cheek. A double downbeat cues music, a tilted\n  // approach asks for a cuddle, a high bob invites the cat to play.\n  const y=keys?1.81-.38*tap:close?2.59+.09*sin(4*u):3.93+.24*tap;\n  if(call.fade==null){\n    call.at=lerp(pose.pos,[-2.31+.064*sin(4*u),y,1.76+.10*tap],approach);\n  }\n  pose.pos=call.at;\n  pose.tiltStar+=approach*(close?-.48:keys?.27*tap:.32*sin(5*u));\n  pose.fold=(close?.73:.27)*approach;\n  pose.follow=mix(pose.follow,.94,glance);\n  pose.focus=.65*glance;\n  pose.hx=-.173*lean;pose.hy=(keys?-.109:.071)*lean;\n  pose.tilt=(close?.18:.106)*lean;\n  pose.perk=.19*glance;pose.open=.28*reply;\n  if(reply){\n    pose.paw[0]={xyz:[-1.43,keys?1.22:close?1.45:1.65,1.62],v:reply};\n    pose.palm[0]=-.44*reply;\n  }\n}\n"
+      ]
+    ]
+  }
+}

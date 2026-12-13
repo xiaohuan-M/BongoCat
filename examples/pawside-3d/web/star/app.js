@@ -102,8 +102,8 @@
   }
   needsFrame=true;
  }
- function popStar(){
-  p.star(t);prevGift=t;burst=-50;
+ function popStar(automatic=false){
+  p.star(t,automatic);prevGift=t;burst=-50;
  }
  function cancelStar(){
   const age=t-p.starAt;
@@ -328,7 +328,7 @@
    for(const [code,until] of autoup)if(t>=until){m.up(code,t);autoup.delete(code)}
    if(drag?.type==='head'&&t-p.patAt>.18)p.touch(t,drag.x);
    // A quiet pause after a fast run can trigger one reward per 20 seconds.
-   if(p.autonomous&&t-burst>.93&&t-burst<1.28&&!m.held.size&&!drag&&t-prevGift>20)popStar();
+   if(p.autonomous&&t-burst>.93&&t-burst<1.28&&!m.held.size&&!drag&&t-prevGift>20)popStar(true);
    const cap=p.idleMoving?0:m.idleFrameRate(t);
    if(cap&&!moving&&!drag&&!needsFrame&&t-p.guestAt>3.4&&t-p.sneezeAt>1.5&&t-p.starAt>5.3&&t-lastDraw<1/cap-.003)return;
    p.simulate(t);

@@ -1,0 +1,216 @@
+{
+  "web/star/idle.js": {
+    "before": "709637b9dab994f75dbc2076d6a78149507dab9d87cc200122eaea377d5e0831",
+    "after": "041b8513e88092d085ab0c334d6c42c8992cbead7401afe9476b7f607085d248",
+    "changes": [
+      [
+        31,
+        31,
+        "// Only rehearse the next trick after a completed game. Rest and first\n// encounters keep their own timing and don't need an invitation.\nconst callLength=2.25;\nconst theme=id=>id==='tune'?'keys':['cradle','snuggle','stretch'].includes(id)?'close':'chase';\n"
+      ],
+      [
+        52,
+        53,
+        "    this.watch=0;this.sleep=0;this.call=null;\n"
+      ],
+      [
+        70,
+        71,
+        "      let weight=prefs.weights[i]*(1+.17*gap)*(favourites.includes(id)?3:1);\n      if(this.rounds){\n        // Derived from this wake cycle and the last interaction only. Don't\n        // persist any input history or advance randomness while animating.\n        const energy=clamp(1-this.rounds/this.restAt-.11*this.fatigue);\n        const affection=clamp(1-(t-p.patAt)/35);\n        const curiosity=clamp(gap/8+.35*Number(theme(id)!==theme(this.recent[0])));\n        if(theme(id)==='chase')weight*=.53+energy+.45*curiosity;\n        else if(theme(id)==='keys')weight*=.76+.55*curiosity+clamp(1-(t-p.m.lastSprint)/28);\n        else weight*=1.48-.69*energy+(id==='stretch'?0:1.8*affection);\n      }\n      return weight;\n"
+      ],
+      [
+        78,
+        79,
+        "    const id=this.rounds>=this.restAt?'nap':(this.call?.goal??this.choose(p,t)),nap=id==='nap';\n    this.call=null;\n"
+      ],
+      [
+        133,
+        133,
+        "        // Finish shrinking at the interruption point before dropping its transform.\n        if(g.exit!=null)this.watch=0;\n"
+      ],
+      [
+        136,
+        136,
+        "    // A cancellation discards the goal immediately. Let the last visible\n    // position shrink in place instead of flying back across the cat.\n    if(m.privacy)this.call=null;\n    if(this.call){\n      if(changed||blocked)this.call.fade??=0;\n      if(this.call.fade!=null){\n        this.call.fade+=dt;\n        if(this.call.fade>=.37){this.call=null;this.watch=0;}\n      }\n    }\n    if(!blocked&&!changed&&!g&&this.next>=0&&this.rounds>0&&this.rounds<this.restAt&&\n       this.next-this.since<=callLength){\n      this.call??={goal:this.choose(p,t)};\n      this.call.age=callLength+this.since-this.next;\n    }\n"
+      ],
+      [
+        137,
+        137,
+        "    p.idleGoal=this.call&&this.call.fade==null?this.call.goal:'';\n"
+      ],
+      [
+        141,
+        142,
+        "    p.idleMoving=!!this.call||!!g&&(g.id!=='nap'||g.exit!=null||g.local<3.3||g.local>g.duration-3.8);\n"
+      ],
+      [
+        147,
+        148,
+        "    const pose=evaluate(g,this.clock,this.watch,this.sleep);\n    if(this.call)invite(pose,this.call);\n    return pose;\n"
+      ],
+      [
+        152,
+        152,
+        "function invite(pose,call){\n  const u=call.age,kind=theme(call.goal);\n  const fade=1-ramp(0,.23,call.fade??0);\n  const approach=pulse(0,.53,1.58,callLength,u);\n  const glance=pulse(.31,.72,1.74,callLength,u)*fade;\n  const lean=pulse(.56,1.03,1.63,callLength,u)*fade;\n  const reply=pulse(.89,1.34,1.56,2.18,u)*fade;\n  const tap=pulse(.52,.70,.73,.9,u)+pulse(.95,1.14,1.17,1.37,u);\n  const keys=kind==='keys',close=kind==='close';\n  // Stay outside the left cheek. A double downbeat cues music, a tilted\n  // approach asks for a cuddle, a high bob invites the cat to play.\n  const y=keys?1.81-.38*tap:close?2.59+.09*sin(4*u):3.93+.24*tap;\n  if(call.fade==null){\n    call.at=lerp(pose.pos,[-2.31+.064*sin(4*u),y,1.76+.10*tap],approach);\n  }\n  pose.pos=call.at;\n  pose.tiltStar+=approach*(close?-.48:keys?.27*tap:.32*sin(5*u));\n  pose.fold=(close?.73:.27)*approach;\n  pose.follow=mix(pose.follow,.94,glance);\n  pose.focus=.65*glance;\n  pose.hx=-.173*lean;pose.hy=(keys?-.109:.071)*lean;\n  pose.tilt=(close?.18:.106)*lean;\n  pose.perk=.19*glance;pose.open=.28*reply;\n  if(reply){\n    pose.paw[0]={xyz:[-1.43,keys?1.22:close?1.45:1.65,1.62],v:reply};\n    pose.palm[0]=-.44*reply;\n  }\n}\n"
+      ],
+      [
+        343,
+        343,
+        "  // A completed turn is already neutral. Fading its angle would rewind it.\n"
+      ],
+      [
+        344,
+        345,
+        "    'fold','blink','perch','seat','cheek','nap','trail','sparks'])pose[prop]*=k;\n"
+      ]
+    ]
+  },
+  "web/star/pet.js": {
+    "before": "584c1fbac4163d747bb7de313ad877ef4ce22c670a865fb1fb86c6a10cf54857",
+    "after": "7e62dba7614fc1ee841ebb2b709bd6358e96047649df87a7f2a8e34bc594a9bd",
+    "changes": [
+      [
+        10,
+        10,
+        "// Lower tessellation only for subpixel curves at desk scale.\nball.compact=new T.SphereGeometry(1,16,12);\ntiny.compact=new T.SphereGeometry(1,10,8);\n"
+      ],
+      [
+        71,
+        72,
+        "function roundBox(w,h,d,r,bevel=.026,steps=5){\n"
+      ],
+      [
+        74,
+        75,
+        " for(let [y,p] of rings){let pts=[];for(let j=0;j<4;j++)for(let l=0;l<=steps;l++){let ang=(j+l/steps)*PI/2;\n"
+      ],
+      [
+        76,
+        78,
+        " const count=4*(steps+1),q=grid(count,rings.length+1,(u,v,j,i)=>{\n  let pt=geo[clamp(j-1,0,rings.length-1)][i%count];\n"
+      ],
+      [
+        99,
+        100,
+        "  const w=key.width;if(!types.has(w)){\n   const keycap=roundBox(w,.143,.238,.043,.025);\n   keycap.compact=roundBox(w,.143,.238,.043,.025,2);\n   types.set(w,keycap);\n  }\n"
+      ],
+      [
+        123,
+        124,
+        "function headGeo(cols=108,rows=116){return grid(cols,rows,(u,v)=>{\n"
+      ],
+      [
+        382,
+        383,
+        "  this.director.reset(t);this.coverFrom=null;this.idleGoal='';\n"
+      ],
+      [
+        392,
+        393,
+        " star(t,automatic=false){\n"
+      ],
+      [
+        396,
+        397,
+        "  // A gift must not reset the post-typing blink's clock.\n  if(!automatic)this.m.lastInput=t;\n  this.m.mouseUntil=t;this.m.huntUntil=t;\n"
+      ],
+      [
+        475,
+        476,
+        "   if(!this.privatePose){\n    // Forget input immediately. Retain only the visible head transform for the cover.\n    const h=this.face.h;\n    this.resetPose(t);this.privatePose=true;\n    if(this.headAt.lengthSq()>0){\n     this.coverFrom={at:t,pos:h.position.clone(),rot:h.quaternion.clone()};\n     for(const slot of this.flights)slot.ready=true;\n    }\n   }\n"
+      ],
+      [
+        514,
+        517,
+        "  // Offset each blink within its own window without drawing from the director.\n  const cycle=Math.floor(t/4.27),lid=t%4.27-1.76-.92*sin(2.391*cycle-.71)-.41*sin(1.395*cycle);\n  const blink=max(pulse(0,.1,.152,.32+.047*sin(cycle*1.69),lid),\n    cos(cycle*1.827+.63)>.87?pulse(.41,.5,.54,.685,lid):0)*(1-idle.focus);\n  const breath=mix(sin(2.844*t-.1+.128*cos(t*1.5))*(.033+.003*sin(.71*t)),\n    sin(1.94*t+.19*sin(.63*t))*(.045+.004*sin(.49*t)),sleep);\n"
+      ],
+      [
+        541,
+        541,
+        "  // Resolve the release once for the eye shader and the flying prop.\n  // The head lags behind the gaze. The flight starts at the last real crown pose.\n  const launched=a>=4.177&&a<5.3;\n  if(launched){\n    const swing=sin(clamp((a-4.177)/.646)*PI);\n    starPos=arc(a,4.177,4.823,this.tossFrom||E,[-2.57,.782,1.73],.776);\n    starPos[0]-=.447*swing;starPos[2]+=1.16*swing;\n  }\n"
+      ],
+      [
+        551,
+        553,
+        "  this.lookX=launched?soften(this.lookX??alignX,alignX,14):alignX;\n  this.lookY=launched?soften(this.lookY??alignY,alignY,14):alignY;\n  const trackY=mix(mix(mix(m.head[1],.07-.44*nudge,visit),this.lookY,act),this.aim[1],interest);\n  const trackX=mix(mix(mix(m.head[0],-.74*(1-nudge),visit),this.lookX,act),this.aim[0],interest);\n"
+      ],
+      [
+        558,
+        558,
+        "  if(this.coverFrom){\n    const c=this.coverFrom,r=rise(0,.155,t-c.at);\n    h.position.lerp(c.pos,1-r);h.quaternion.slerp(c.rot,1-r);\n    if(r>=1||!m.privacy)this.coverFrom=null;\n  }\n"
+      ],
+      [
+        561,
+        562,
+        "    const attention=.72+.23*side*trackX+.11*interest-.08*this.director.fatigue;\n    const earTime=t+.82+i*2.23+.73*sin(.51*t+i)+.39*sin(.36*t);\n    const twitch=mix(attention*pulse(0,.11,.16,.43,earTime%(4.78+.26*i)),\n      .21*pulse(0,.18,.23,.58,(t+7*i+1.2*sin(.48*t+i))%14.9),sleep);\n"
+      ],
+      [
+        563,
+        564,
+        "    ears[i].rotation.z=-side*(.037+flop-.081*act+.18*twitch+(.025-.021*sleep)*sin(3.03*t+i))+.117*trackX;\n"
+      ],
+      [
+        580,
+        581,
+        "  if(a>=2.68&&a<4.177){\n"
+      ],
+      [
+        591,
+        595,
+        ""
+      ],
+      [
+        721,
+        722,
+        "  // Cable path depends only on mouse translation and yaw (derived from x).\n  // Ignore stationary and button-only frames. Keep the same mesh and UVs.\n  if(ox!==this.cableX||oz!==this.cableZ){\n    this.cableX=ox;this.cableZ=oz;\n    cable.shape([[ox+.43*sin(mo.rotation.y),.1,oz+.425],[ox-.036,.056,oz+.75],[-2.942,.052,2.759],[-3.09,.052,2.496],[-2.957,.048,2.098],[-2.83,.046,1.189],[-2.186,.044,.79],[-1.56,.049,1.47]]);\n  }\n"
+      ],
+      [
+        743,
+        743,
+        "  // Choose by projected pixels per unit. Keep animation, shaders and outlines identical.\n  const compact=h/view<56;\n  if(compact)this.face.skin.geom.compact??=headGeo(56,76);\n"
+      ],
+      [
+        744,
+        745,
+        "   if(!m.geom)return;\n   const g=compact && m.geom.compact || m.geom;geo.add(g);\n"
+      ]
+    ]
+  },
+  "web/star/studio-view.js": {
+    "before": "004f7e245ca970eb0c8dde9e8621a5eafb21096f1a0a56511fac3c838667dc29",
+    "after": "12739f3b129d1f83d581a07300c4815fcd41a35b98037de1420c2a0e4a8dfd71",
+    "changes": [
+      [
+        72,
+        73,
+        "    act(action, t, side = .45, automatic = false) {\n"
+      ],
+      [
+        76,
+        77,
+        "        this.pet.star(t, automatic);\n"
+      ],
+      [
+        112,
+        113,
+        "            t - motion.lastInput > .53) this.act('chase', t, undefined, true);\n"
+      ]
+    ]
+  },
+  "web/star/app.js": {
+    "before": "ebaadc651648399dea42169d51ce8d25a57a64779b5609635e1c522914bd52e1",
+    "after": "cca1b75332f7b4c698e4c3931628607a37799ae0935239e6f796c6f266777784",
+    "changes": [
+      [
+        104,
+        106,
+        " function popStar(automatic=false){\n  p.star(t,automatic);prevGift=t;burst=-50;\n"
+      ],
+      [
+        330,
+        331,
+        "   if(p.autonomous&&t-burst>.93&&t-burst<1.28&&!m.held.size&&!drag&&t-prevGift>20)popStar(true);\n"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "synthetic": true,
+  "seed": 6,
+  "role": "silver",
+  "personality": "curious",
+  "state": "live",
+  "prop": "buddy",
+  "night": false,
+  "camera": {"yaw": 0.135, "pitch": 0.33, "zoom": 1, "width": 960, "height": 640},
+  "idleSeconds": 5,
+  "duration": 5,
+  "fps": 60,
+  "action": "natural",
+  "timeline": [
+    {"at": 1.3, "type": "down", "code": "KeyA"},
+    {"at": 1.4, "type": "up", "code": "KeyA"},
+    {"at": 1.8, "type": "pointer", "x": 0.5, "y": -0.2},
+    {"at": 2, "type": "mouse", "x": 0.3, "y": 0.2, "buttons": 1},
+    {"at": 2.2, "type": "mouse", "x": 0, "y": 0.2, "buttons": 0},
+    {"at": 2.4, "type": "wheel", "steps": -1},
+    {"at": 2.8, "type": "pat", "x": 0.5},
+    {"at": 3.3, "type": "privacy", "on": true},
+    {"at": 4.3, "type": "privacy", "on": false}
+  ]
+}

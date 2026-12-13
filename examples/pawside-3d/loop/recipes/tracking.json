@@ -1,0 +1,111 @@
+{
+  "web/star/idle.js": {
+    "before": "709637b9dab994f75dbc2076d6a78149507dab9d87cc200122eaea377d5e0831",
+    "after": "3c070af3a48d0f3b537bd8a0166c6be14505c698629142658af21433ebfdd9e0",
+    "changes": [
+      [
+        133,
+        133,
+        "        // Finish shrinking at the interruption point before dropping its transform.\n        if(g.exit!=null)this.watch=0;\n"
+      ],
+      [
+        343,
+        343,
+        "  // A completed turn is already neutral. Fading its angle would rewind it.\n"
+      ],
+      [
+        344,
+        345,
+        "    'fold','blink','perch','seat','cheek','nap','trail','sparks'])pose[prop]*=k;\n"
+      ]
+    ]
+  },
+  "web/star/pet.js": {
+    "before": "584c1fbac4163d747bb7de313ad877ef4ce22c670a865fb1fb86c6a10cf54857",
+    "after": "196f24e46c83bc8edbd5ce179f6cd439a2ce0fd6a36d4fe309c52a8caf02e785",
+    "changes": [
+      [
+        382,
+        383,
+        "  this.director.reset(t);this.coverFrom=null;\n"
+      ],
+      [
+        392,
+        393,
+        " star(t,automatic=false){\n"
+      ],
+      [
+        396,
+        397,
+        "  // A gift must not reset the post-typing blink's clock.\n  if(!automatic)this.m.lastInput=t;\n  this.m.mouseUntil=t;this.m.huntUntil=t;\n"
+      ],
+      [
+        475,
+        476,
+        "   if(!this.privatePose){\n    // Forget input immediately. Retain only the visible head transform for the cover.\n    const h=this.face.h;\n    this.resetPose(t);this.privatePose=true;\n    if(this.headAt.lengthSq()>0){\n     this.coverFrom={at:t,pos:h.position.clone(),rot:h.quaternion.clone()};\n     for(const slot of this.flights)slot.ready=true;\n    }\n   }\n"
+      ],
+      [
+        541,
+        541,
+        "  // Resolve the release once for the eye shader and the flying prop.\n  // The head lags behind the gaze. The flight starts at the last real crown pose.\n  const launched=a>=4.177&&a<5.3;\n  if(launched){\n    const swing=sin(clamp((a-4.177)/.646)*PI);\n    starPos=arc(a,4.177,4.823,this.tossFrom||E,[-2.57,.782,1.73],.776);\n    starPos[0]-=.447*swing;starPos[2]+=1.16*swing;\n  }\n"
+      ],
+      [
+        551,
+        553,
+        "  this.lookX=launched?soften(this.lookX??alignX,alignX,14):alignX;\n  this.lookY=launched?soften(this.lookY??alignY,alignY,14):alignY;\n  const trackY=mix(mix(mix(m.head[1],.07-.44*nudge,visit),this.lookY,act),this.aim[1],interest);\n  const trackX=mix(mix(mix(m.head[0],-.74*(1-nudge),visit),this.lookX,act),this.aim[0],interest);\n"
+      ],
+      [
+        558,
+        558,
+        "  if(this.coverFrom){\n    const c=this.coverFrom,r=rise(0,.155,t-c.at);\n    h.position.lerp(c.pos,1-r);h.quaternion.slerp(c.rot,1-r);\n    if(r>=1||!m.privacy)this.coverFrom=null;\n  }\n"
+      ],
+      [
+        580,
+        581,
+        "  if(a>=2.68&&a<4.177){\n"
+      ],
+      [
+        591,
+        595,
+        ""
+      ]
+    ]
+  },
+  "web/star/studio-view.js": {
+    "before": "004f7e245ca970eb0c8dde9e8621a5eafb21096f1a0a56511fac3c838667dc29",
+    "after": "12739f3b129d1f83d581a07300c4815fcd41a35b98037de1420c2a0e4a8dfd71",
+    "changes": [
+      [
+        72,
+        73,
+        "    act(action, t, side = .45, automatic = false) {\n"
+      ],
+      [
+        76,
+        77,
+        "        this.pet.star(t, automatic);\n"
+      ],
+      [
+        112,
+        113,
+        "            t - motion.lastInput > .53) this.act('chase', t, undefined, true);\n"
+      ]
+    ]
+  },
+  "web/star/app.js": {
+    "before": "ebaadc651648399dea42169d51ce8d25a57a64779b5609635e1c522914bd52e1",
+    "after": "cca1b75332f7b4c698e4c3931628607a37799ae0935239e6f796c6f266777784",
+    "changes": [
+      [
+        104,
+        106,
+        " function popStar(automatic=false){\n  p.star(t,automatic);prevGift=t;burst=-50;\n"
+      ],
+      [
+        330,
+        331,
+        "   if(p.autonomous&&t-burst>.93&&t-burst<1.28&&!m.held.size&&!drag&&t-prevGift>20)popStar(true);\n"
+      ]
+    ]
+  }
+}

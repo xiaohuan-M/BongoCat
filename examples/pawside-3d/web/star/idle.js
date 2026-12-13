@@ -29,6 +29,10 @@ const games={
   orbit:['追着光跑',5.9],tune:['键盘合奏',6.31],nap:['相伴打盹',0]
 };
 const choices=Object.keys(games).slice(0,-1);
+// Only rehearse the next trick after a completed game. Rest and first
+// encounters keep their own timing and don't need an invitation.
+const callLength=2.25;
+const theme=id=>id==='tune'?'keys':['cradle','snuggle','stretch'].includes(id)?'close':'chase';
 const randomSource=seed=>{
   let n=(seed??Math.floor(Math.random()*4294967296))>>>0;
   return ()=>{
@@ -50,7 +54,7 @@ class Director{
   reset(t){
     this.now=t;this.clock=0;this.since=0;this.next=-1;this.game=null;
     this.name=null;this.owner=null;this.turn??=0;this.rounds=0;this.fatigue=0;
-    this.watch=0;this.sleep=0;
+    this.watch=0;this.sleep=0;this.call=null;
     // A short interruption must not let the last trick play again.
   }
   choose(p,t){
@@ -68,7 +72,18 @@ class Director{
       if(this.recent.includes(id))return 0;
       // A trick not seen for a while gradually becomes more likely.
       const gap=max(0,min(10,this.turn-(this.counts[id]??-1)));
-      return prefs.weights[i]*(1+.17*gap)*(favourites.includes(id)?3:1);
+      let weight=prefs.weights[i]*(1+.17*gap)*(favourites.includes(id)?3:1);
+      if(this.rounds){
+        // Derived from this wake cycle and the last interaction only. Don't
+        // persist any input history or advance randomness while animating.
+        const energy=clamp(1-this.rounds/this.restAt-.11*this.fatigue);
+        const affection=clamp(1-(t-p.patAt)/35);
+        const curiosity=clamp(gap/8+.35*Number(theme(id)!==theme(this.recent[0])));
+        if(theme(id)==='chase')weight*=.53+energy+.45*curiosity;
+        else if(theme(id)==='keys')weight*=.76+.55*curiosity+clamp(1-(t-p.m.lastSprint)/28);
+        else weight*=1.48-.69*energy+(id==='stretch'?0:1.8*affection);
+      }
+      return weight;
     });
     let pick=this.rand()*list.reduce((a,b)=>a+b,0);
     let index=list.findIndex(w=>(pick-=w)<0);
@@ -76,7 +91,8 @@ class Director{
   }
   start(p,t){
     const prefs=characters[this.name];
-    const id=this.rounds>=this.restAt?'nap':this.choose(p,t),nap=id==='nap';
+    const id=this.rounds>=this.restAt?'nap':(this.call?.goal??this.choose(p,t)),nap=id==='nap';
+    this.call=null;
     if(!nap){
       this.recent.unshift(id);this.recent.length=min(3,this.recent.length);
       this.counts[id]=++this.turn;
@@ -131,25 +147,73 @@ class Director{
           }
           this.next=this.since+this.between(prefs.wait)*(1+.5*this.fatigue);
         }
+        // Finish shrinking at the interruption point before dropping its transform.
+        if(g.exit!=null)this.watch=0;
         this.game=g=null;
       }
     }
+    // A cancellation discards the goal immediately. Let the last visible
+    // position shrink in place instead of flying back across the cat.
+    if(m.privacy)this.call=null;
+    if(this.call){
+      if(changed||blocked)this.call.fade??=0;
+      if(this.call.fade!=null){
+        this.call.fade+=dt;
+        if(this.call.fade>=.37){this.call=null;this.watch=0;}
+      }
+    }
+    if(!blocked&&!changed&&!g&&this.next>=0&&this.rounds>0&&this.rounds<this.restAt&&
+       this.next-this.since<=callLength){
+      this.call??={goal:this.choose(p,t)};
+      this.call.age=callLength+this.since-this.next;
+    }
     if(!blocked&&!g&&this.next>=0&&this.since>=this.next){this.start(p,t);g=this.game}
+    p.idleGoal=this.call&&this.call.fade==null?this.call.goal:'';
     const active=g&&g.exit==null;
     p.idleAct=active?g.id:'';
     p.idleSerial=this.serial;p.idleTime=active?g.local:0;
     p.idleLabel=active?games[g.id][0]:'';
-    p.idleMoving=!!g&&(g.id!=='nap'||g.exit!=null||g.local<3.3||g.local>g.duration-3.8);
+    p.idleMoving=!!this.call||!!g&&(g.id!=='nap'||g.exit!=null||g.local<3.3||g.local>g.duration-3.8);
     // The shared desktop motion driver still owns the other skins' sleep timing.
     const asleep=enabled?0:m.sleep;
     this.sleep=mix(this.sleep,asleep,1-Math.exp(-dt*5.6));
     const present=enabled&&!blocked?ramp(.65,1.96,this.since):0;
     this.watch=mix(this.watch,present,1-Math.exp(-dt*(present>this.watch?9:13)));
-    return evaluate(g,this.clock,this.watch,this.sleep);
+    const pose=evaluate(g,this.clock,this.watch,this.sleep);
+    if(this.call)invite(pose,this.call);
+    return pose;
   }
 }
 P.IdleDirector=Director;
 P.idleNames=Object.keys(games);
+function invite(pose,call){
+  const u=call.age,kind=theme(call.goal);
+  const fade=1-ramp(0,.23,call.fade??0);
+  const approach=pulse(0,.53,1.58,callLength,u);
+  const glance=pulse(.31,.72,1.74,callLength,u)*fade;
+  const lean=pulse(.56,1.03,1.63,callLength,u)*fade;
+  const reply=pulse(.89,1.34,1.56,2.18,u)*fade;
+  const tap=pulse(.52,.70,.73,.9,u)+pulse(.95,1.14,1.17,1.37,u);
+  const keys=kind==='keys',close=kind==='close';
+  // Stay outside the left cheek. A double downbeat cues music, a tilted
+  // approach asks for a cuddle, a high bob invites the cat to play.
+  const y=keys?1.81-.38*tap:close?2.59+.09*sin(4*u):3.93+.24*tap;
+  if(call.fade==null){
+    call.at=lerp(pose.pos,[-2.31+.064*sin(4*u),y,1.76+.10*tap],approach);
+  }
+  pose.pos=call.at;
+  pose.tiltStar+=approach*(close?-.48:keys?.27*tap:.32*sin(5*u));
+  pose.fold=(close?.73:.27)*approach;
+  pose.follow=mix(pose.follow,.94,glance);
+  pose.focus=.65*glance;
+  pose.hx=-.173*lean;pose.hy=(keys?-.109:.071)*lean;
+  pose.tilt=(close?.18:.106)*lean;
+  pose.perk=.19*glance;pose.open=.28*reply;
+  if(reply){
+    pose.paw[0]={xyz:[-1.43,keys?1.22:close?1.45:1.65,1.62],v:reply};
+    pose.palm[0]=-.44*reply;
+  }
+}
 function evaluate(g,clock,present,asleep){
   const phase=clock+.24*sin(.497*clock);
   const rest=[-2.493-.125*sin(1.43*phase),3.13+.192*sin(2.39*phase),.854+.141*cos(1.69*phase)];
@@ -341,8 +405,9 @@ function evaluate(g,clock,present,asleep){
     pose.tail=-.388*doze+.147*wake;
     for(let j=0;j<2;j++)reach(j,doze,[(j?1:-1)*.473,1.029+.028*sin(clock*2.87),1.48],-.173);
   }
+  // A completed turn is already neutral. Fading its angle would rewind it.
   for(const prop of ['hx','hy','hz','tilt','nod','open','perk','stretch','smile','tail','tip',
-    'fold','blink','perch','seat','cheek','nap','trail','sparks','spin'])pose[prop]*=k;
+    'fold','blink','perch','seat','cheek','nap','trail','sparks'])pose[prop]*=k;
   pose.lid[0]*=k;pose.lid[1]*=k;
   if(pose.hit)pose.hit.weight*=k;
   return pose;
