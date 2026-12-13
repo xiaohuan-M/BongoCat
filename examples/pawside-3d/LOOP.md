@@ -60,3 +60,9 @@ python tests/compact.py artifacts/loop-runs/20261212T152627Z-e12fce/round-01 "$J
 2. 使用相同候选构建桌面端。运行方式见 README。Windows 与 macOS 分别至少 8 小时。记录设备、系统、CPU、GPU、内存、句柄、输入至显示、屏幕比例、权限、置顶和穿透、隐私、拖拽、恢复、切换、崩溃和泄漏趋势。不能收集真实输入内容。由实际验收者在目录 PACK 创建 device.json，字段为 source（报告的 candidate_snapshot）、reviewer、signed_off，另有 windows 和 macos 两个对象，各含 hours、ok、refs。引用脱敏文件须以 windows- 或 macos- 开头，支持 csv/json/png/mp4/txt，每件小于 40 MiB，合计小于 80 MiB。
 3. 指向新运行的试验目录，执行 `python loop/device.py "$JOB/round-01/evidence" PACK "$JOB/round-01/attested"`。这会建立加签材料副本。个人签认属于可信评审流程，无密码学身份认证。
 4. 按评分规则在 attested/review.json 记录 manifest（上步输出的 SHA-256）、reviewer、kind、human_approval、critical 和 ratings。键名 visual、animation、autonomy、interaction、performance、product，分别含 score、reason、refs。视觉引用 PNG，动画同时引用 film.mp4 和 film.json，性能引用 perf.json。缺观察的项直接省略。模型意见填写 kind 为 model，不得替人签名。人工核对后才可填写 human 和授权通过。执行 `python loop/control.py review "$JOB/round-01"`。设备包无法弥补缺失的浏览器证据。审核完成仍不会推送、合并、部署或发布。
+
+## 首键唤醒与验收边界
+
+运行 `node --test tools/star-studio.test.cjs` 或 `npm test`。用合成事件检查工作室待机、主动打盹、安静睡眠后的首键：检查动作让位、一次落爪对应同一键帽、长按不重复、松键复位。另测沉浸页两帧间的短按，以及小窗的匿名节奏和隐私保护。测试复用产品事件处理器与三维姿态，浏览器、时钟、图形驱动和 IPC 为替身；不能据此推断系统监听或实际显示延迟。
+
+新一轮 `report.json` 的 `desktop_evidence` 分列 Windows 与 macOS，只有两边绑定本次源码、签认、引用各自封存材料且各满 8 小时才同时为 `attested`。缺记录、未封存、证据不符、时长不足、实测失败分别显示 `missing`、`unsealed`、`unverified`、`incomplete`、`failed`。单边签认或浏览器通过都不能代替另一边。新测试只影响新运行，不改写历史结论。

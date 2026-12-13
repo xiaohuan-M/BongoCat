@@ -9,6 +9,47 @@ def src_id(src):
         data=f.read_bytes()
         if hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()!=h['files'][name]:return None
     return h['source']
+def desktop_status(out, source):
+    """Describe evidence for each desktop separately, never infer it from local tests.
+
+    observation() has already verified the sealed manifest before summary calls us.
+    """
+    both = lambda status: dict(windows=status, macos=status)
+    record = out / 'device.json'
+    if not record.is_file():
+        return both('missing')
+    manifest = read(out / 'manifest.json')
+    if record.name not in manifest:
+        return both('unsealed')
+    try:
+        dev = read(record)
+    except (OSError, ValueError):
+        return both('unverified')
+    if (not isinstance(dev, dict) or dev.get('source') != source
+            or dev.get('signed_off') is not True or not isinstance(dev.get('reviewer'), str)
+            or not dev['reviewer'].strip()):
+        return both('unverified')
+
+    def platform_status(platform):
+        run = dev.get(platform)
+        if run is None:
+            return 'missing'
+        if not isinstance(run, dict):
+            return 'unverified'
+        if run.get('ok') is False:
+            return 'failed'
+        hours = run.get('hours')
+        refs = run.get('refs')
+        if (run.get('ok') is not True or type(hours) not in (int, float)
+                or not 0 <= hours < math.inf or not isinstance(refs, list) or not refs
+                or not all(isinstance(ref, str) and ref in manifest and re.fullmatch(
+                    platform + r'-[a-zA-Z0-9_-]{1,64}\.(csv|json|png|mp4|txt)', ref)
+                           for ref in refs)):
+            return 'unverified'
+        return 'attested' if hours >= 8 else 'incomplete'
+
+    return {p: platform_status(p) for p in ('windows', 'macos')}
+
 def summary(before,after,folder,task,i,objective,source=None,base_source=None):
     a,b=observation(before),observation(after)
     need(all(a['conditions'][k]==b['conditions'][k] for k in ('script','sink')),'renderer changed')
@@ -27,12 +68,8 @@ def summary(before,after,folder,task,i,objective,source=None,base_source=None):
             for metric in paired['median'][k]:need(st.median(v[metric] for v in vals)==paired['median'][k][metric],'retest mismatch')
     adjudicated=perf_compare(a,b,paired)
     score,human,critical=ratings(after,b)
-    device=False
-    if (after/'device.json').is_file() and 'device.json' in read(after/'manifest.json'):
-        dev=read(after/'device.json')
-        device=(dev['source']==b['source'] and dev.get('signed_off') is True and isinstance(dev.get('reviewer'),str) and bool(dev['reviewer'].strip())
-            and all(dev.get(p,{}).get('hours',0)>=8 and dev[p].get('ok') is True and
-                    dev[p].get('refs') and all(x in read(after/'manifest.json') for x in dev[p]['refs']) for p in ('windows','macos')))
+    desktop = desktop_status(after, b['source'])
+    device = all(status == 'attested' for status in desktop.values())
     decision,passed=decide(a,b,adjudicated,score,human,critical,device)
     gains=sorted(set(a['failed'])-set(b['failed']));losses=sorted(set(b['failed'])-set(a['failed']))
     # A paired run permits diagnosis, never silent erasure of a previous performance failure.
@@ -47,7 +84,7 @@ def summary(before,after,folder,task,i,objective,source=None,base_source=None):
         candidate_commit=src_id(source) if source else None,baseline_snapshot=a['source'],candidate_snapshot=b['source'],
         issues_found=a['failed'],changes=diff(base_source,source,folder/'changes.patch') if base_source and source else [],
         acceptance=scope,improved=gains,regressed=losses,remaining=b['failed'],
-        evaluation=score,hard_gates_passed=passed,regression_tests_passed=b['gates']['S14'],
+        evaluation=score,desktop_evidence=desktop,hard_gates_passed=passed,regression_tests_passed=b['gates']['S14'],
         local_gates_passed=not b['failed'] and not slow(delta) and not slow(adjudicated),performance_delta=delta,retest=paired,
         perf_flags=slow(adjudicated),before=a,after=b,evidence=[os.path.relpath(p,folder) for p in (before,after)],
         limitations=b['limitations'],decision=decision,next_tasks=next_tasks,
@@ -59,6 +96,11 @@ def summary(before,after,folder,task,i,objective,source=None,base_source=None):
       '发现的问题为 '+labels(a['failed'])+'。',task['plan'] if task else '保持产品文件不变。','本轮目标检查为 '+labels(scope)+'。门槛见同目录 JSON 和冻结脚本。',
       '实际变更为 '+labels(report['changes'])+'。','', '## 逐项结果','', '| 检查 | 基线 | 候选 |','|---|---|---|']
     for k in sorted(b['gates']):lines.append(f"| {k} | "+' | '.join('通过' if d['gates'][k] else '失败' for d in (a,b))+' |')
+    status_zh = {'missing': '缺少记录', 'unsealed': '未封存', 'unverified': '证据无效',
+                 'failed': '未通过', 'incomplete': '不足 8 小时', 'attested': '已人工签认'}
+    lines += ['', '## 验收范围', '',
+              '本地回归是合成输入，不代表浏览器运行、系统输入或硬件性能。',
+              f"浏览器：{b['browser']}；Windows：{status_zh[desktop['windows']]}；macOS：{status_zh[desktop['macos']]}。"]
     lines+=['','## 同条件离屏测量','','| 指标 | 基线 | 候选 |','|---|---:|---:|']
     for k in a['perf']:lines.append(f"| {k} | {a['perf'][k]} | {b['perf'][k]} |")
     lines+=['','试验为 384×320，4× MSAA，4 线程 Mesa，3 组各 100 帧，帧间隔去前 10 帧。CPU 含启动，RSS 为两进程采样和。显示帧率与硬件 GPU 未测。','初测超界项为 '+labels(slow(delta))+'。']

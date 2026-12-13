@@ -340,3 +340,97 @@ test('immersive view starts live, uses saved temperament, and only plays demo on
   next.click('play');next.tick();
   assert.equal(next.pet.autonomous,true);
 });
+
+// These cases drive shipped event handlers and the 3D pose, not OS hooks,
+// hardware presentation or native latency. Use synthetic input only.
+function wakeWithFirstKey(pet, down, up, tick) {
+  const { m } = pet;
+  const { key, b } = pet.desk.keys.get('KeyJ');
+  const before = m.hitSerial;
+  down(false);
+  assert.ok(m.held.has('KeyJ'));
+  assert.equal(m.idleFrameRate(m.lastInput), 0, 'leave idle throttling on the first key');
+  tick();
+  assert.equal(pet.idleAct, '');
+  assert.equal(pet.idleGoal, '');
+  assert.equal(m.hitSerial, before + 1);
+  down(true);
+  for (let n = 0; n < 7; n++) tick();
+  assert.equal(m.hitSerial, before + 1, 'repeat must not make a second strike');
+  assert.ok(b.position.y < .23, 'the displayed key went down');
+  const palm = pet.arms[key.side].palm.position;
+  assert.ok(Math.hypot(palm.x - key.x, palm.z - key.z) < .06, 'same key and paw');
+  for (let n = 0; n < 18; n++) tick();
+  assert.ok(!pet.dozing && !pet.idleAct && m.held.has('KeyJ'));
+  assert.equal(m.mode, 'slow');
+  up();
+  for (let n = 0; n < 10; n++) tick();
+  assert.equal(m.held.size + m.contacts.size, 0, 'no stuck key after release');
+  assert.ok(b.position.y > .26);
+}
+
+for (const state of ['idle', 'nap', 'quiet sleep']) {
+  test('studio first strike from ' + state + ' (simulated controls)', () => {
+    const { win, review, $, tick } = workshop({ search: '?star=1' });
+    const { pet } = review.view;
+    // Fixed seed, normal game selection and sleep clocks. No forced actions.
+    pet.director = new win.PAW.IdleDirector(73);
+    if (state === 'quiet sleep') $('#star-quiet').onclick();
+    if (state === 'nap') $('[data-star-mood=mellow]').onclick();
+    if (state === 'idle') {
+      for (let i = 0; i < 24; ++i) tick(.1);
+      assert.ok(!pet.idleAct && !pet.dozing);
+    } else {
+      for (let i = 0; i < 750 && pet.lastSleep < .99; ++i) tick(.1);
+      assert.ok(pet.lastSleep >= .99 && pet.dozing);
+      assert.equal(pet.idleAct, state === 'nap' ? 'nap' : '');
+    }
+    assert.ok(pet.m.idleFrameRate(pet.m.t) > 0);
+    const event = { target: $('#scene'), code: 'KeyJ', preventDefault() {} };
+    wakeWithFirstKey(pet, repeat => win.event('keydown', { ...event, repeat }),
+      () => win.event('keyup', event), tick);
+  });
+}
+
+test('mini sleep wakes on anonymous activity without inventing key data (mock IPC)', () => {
+  const { remote, review, $, tick } = workshop({ mini: true });
+  remote({ type: 'status', enabled: true });
+  $('#star-mini').onclick();
+  $('#star-quiet').onclick();
+  const { pet } = review.view;
+  for (let n = 0; n < 350 && pet.lastSleep < .99; ++n) tick(.1);
+  assert.ok(pet.dozing && pet.lastSleep >= .99);
+  remote({ type: 'activity', level: 1 });
+  tick();
+  assert.equal(pet.m.mode, 'anonymous');
+  for (let n = 0; n < 20; ++n) tick();
+  assert.ok(!pet.dozing && pet.anon > .5);
+  assert.equal(pet.m.hitSerial + pet.m.hits.length + pet.m.contacts.size + pet.m.held.size, 0);
+  assert.equal($('#speed').textContent, '—');
+  remote({ type: 'privacy', on: true });
+  remote({ type: 'activity', level: 3 });
+  tick();
+  assert.ok(review.state().protected && !pet.anon && !pet.m.held.size);
+});
+
+test('immersive quick tap between frames still lands once after quiet sleep (simulated controls)', () => {
+  const ui = immersive(), { pet } = ui, m = pet.m;
+  ui.click('quiet');
+  for (let i = 0; i < 400 && pet.lastSleep < .99; ++i) ui.tick();
+  assert.ok(pet.dozing && pet.lastSleep >= .99);
+  const event = { code: 'KeyJ', target: { tagName: 'CANVAS' }, preventDefault() {} };
+  const w = ui.el('window'), { key, b } = pet.desk.keys.get('KeyJ');
+  w.keydown(event);
+  w.keyup(event);
+  assert.equal(m.held.size, 0);
+  let landed = false;
+  for (let n = 0; n < 12; ++n) {
+    ui.tick();
+    const palm = pet.arms[key.side].palm.position;
+    if (b.position.y < .23 && Math.hypot(palm.x - key.x, palm.z - key.z) < .06)
+      landed = true;
+  }
+  assert.ok(landed && !pet.dozing);
+  assert.equal(m.hitSerial, 1);
+  assert.equal(m.contacts.size, 0);
+});

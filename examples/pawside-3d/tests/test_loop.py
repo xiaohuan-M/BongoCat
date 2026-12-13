@@ -234,6 +234,41 @@ class Decisions(Sandbox):
         with self.subTest(case='boolean score'), self.assertRaises(ValueError):
             v.ratings(self.out, measurement('x'))
 
+    def test_desktop_evidence_is_not_derived_from_local_or_browser_pass(self):
+        self.mock(c, 'observation', side_effect=[measurement('a', ['spin']), measurement('b')])
+        self.mock(c, 'ratings', return_value=({'total': 99}, True, False))
+        report = c.summary(self.base, self.out, self.job, TASK, 1, 'unit')
+        self.assertTrue(report['local_gates_passed'])
+        self.assertEqual(report['desktop_evidence'], dict(windows='missing', macos='missing'))
+        self.assertEqual(report['decision'], 'unverified')
+        self.assertFalse(report['hard_gates_passed'])
+        self.assertIn('Windows：缺少记录', (self.job / 'report.md').read_text())
+
+    def test_each_desktop_requires_its_own_reviewed_eight_hour_evidence(self):
+        win = dict(ok=True, hours=8, refs=['windows-log.csv'])
+        mac = dict(ok=True, hours=8, refs=['macos-log.csv'])
+        packet = dict(source='b', reviewer='unit', signed_off=True, windows=win)
+        def status():
+            lab.write(self.out / 'device.json', packet)
+            lab.write(self.out / 'manifest.json', {'device.json': lab.digest(self.out / 'device.json'),
+                      'windows-log.csv': 'fixture', 'macos-log.csv': 'fixture'})
+            return c.desktop_status(self.out, 'b')
+        self.assertEqual(status(), dict(windows='attested', macos='missing'))
+        for change, expected in [
+            (dict(hours=7.9), 'incomplete'), (dict(ok=False), 'failed'),
+            (dict(hours='8'), 'unverified'), (dict(refs=['windows-log.csv']), 'unverified'),
+            (dict(refs=['macos-absent.csv']), 'unverified'), ({}, 'attested')]:
+            with self.subTest(change=change):
+                packet['macos'] = dict(mac, **change)
+                self.assertEqual(status(), dict(windows='attested', macos=expected))
+        packet['source'] = 'different'
+        self.assertEqual(status(), dict(windows='unverified', macos='unverified'))
+        corrupt = self.out / 'device.json'
+        corrupt.write_text('{', encoding='utf8')
+        lab.write(self.out / 'manifest.json', {'device.json': lab.digest(corrupt)})
+        self.assertEqual(c.desktop_status(self.out, 'b'),
+                         dict(windows='unverified', macos='unverified'))
+
     def test_unsealed_device_claim_does_not_pass(self):
         self.mock(c, 'observation', side_effect=[measurement('a', ['spin']), measurement('b')])
         self.mock(c, 'ratings', return_value=({'total': 99}, True, False))
@@ -243,6 +278,7 @@ class Decisions(Sandbox):
                                                  windows=record, macos=record))
         r = c.summary(self.base, self.out, self.job, TASK, 1, 'unit')
         self.assertEqual((r['decision'], r['hard_gates_passed']), ('unverified', False))
+        self.assertEqual(r['desktop_evidence'], dict(windows='unsealed', macos='unsealed'))
 
     def test_no_score_overrides_gates_or_regressions(self):
         def decision(failed=(), browser='pass', score=100, human=True, device=True,
@@ -279,10 +315,10 @@ class Decisions(Sandbox):
         self.mock(c, 'observation', side_effect=lambda path: a if path == self.base else b)
         self.mock(c, 'ratings', return_value=({'total': 99}, True, False))
         lab.write(self.out / 'manifest.json', {'proof': 'fixture'})
-        device = dict(ok=True, hours=8, refs=['proof'])
         lab.write(self.out / 'device.json', dict(source='b', reviewer='unit', signed_off=True,
-                                                 windows=device, macos=device))
-        lab.write(self.out / 'manifest.json', {'proof': 'fixture',
+                  windows=dict(ok=True, hours=8, refs=['windows-log.txt']),
+                  macos=dict(ok=True, hours=8, refs=['macos-log.txt'])))
+        lab.write(self.out / 'manifest.json', {'windows-log.txt': 'fixture', 'macos-log.txt': 'fixture',
                   'device.json': lab.digest(self.out / 'device.json')})
         folder = self.job / 'recheck'
         pair = dict(order=list('ABBAAB'), conditions=dict(a['conditions'], trials=1),
