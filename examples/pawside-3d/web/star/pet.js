@@ -144,10 +144,82 @@ function ear(head,side){
  tuft(e,ink,[side*.286,1.113,.01],[side*.07,.529,-.104],.093,.062,-side*.48);
  tuft(e,ink,[side*.31,1.16,-.012],[side*.194,.285,-.048],.052,.042,-side*.55);
  tuft(e,ink,[side*.262,1.16,-.021],[-side*.031,.341,-.073],.043,.035,side*.3);
+ e.fluff=group(e);
  for(let [x,y,dx,dy,w] of [[-.075,.246,.214,.396,.096],[-.042,.14,.407,.358,.153],[.143,.09,.351,.096,.139],[.147,.084,.259,.238,.072]]){
-   tuft(e,cream,[x*side,y,.413],[dx*side,dy,.032],w,.088,side*.25,.009);}
+   tuft(e.fluff,cream,[x*side,y,.413],[dx*side,dy,.032],w,.088,side*.25,.009);}
  cord(e,0xffebc9,[[side*.29,1.088,.134],[side*.428,.755,.207],[side*.514,.325,.31],[side*.511,.026,.305]],u=>.019*sin(PI*u)+.001,0,1);
  return e;
+}
+// One tapered lock swept along a quadratic spine. The width follows its bend;
+// the depth is independent so overlapping layers still read from the side.
+function lock(parent,side,a,b,c,w,d,material=13,tone=0){
+ const mesh=grid(12,12,(u,t)=>{
+  const bend=i=>a[i]*(1-t)**2+2*b[i]*t*(1-t)+c[i]*t*t;
+  const slope=i=>(b[i]-a[i])*(1-t)+(c[i]-b[i])*t;
+  const dx=side*slope(0),dy=slope(1),length=Math.hypot(dx,dy);
+  const radius=.004+(1.29-.86*t)*pow(sin(PI*t),material===0?.66:.48);
+  const across=w*radius*sin(TAU*u)/max(.001,length);
+  return [side*bend(0)+dy*across,bend(1)-dx*across,bend(2)+d*radius*cos(TAU*u)];
+ });
+ obj(parent,mesh,material===0?0x5c5764:cream,0,0,0,material,[tone,0,0,7]);
+}
+// Silver-only detail, drawn on the existing head, ear and chest pivots.
+// No pose or hit-test node needs to know about the extra volume.
+function silverTrim(face,cat){
+ const {h,ears,nose,mouth}=face;
+ const parts=[];
+ const attach=(parent,...xyz)=>{
+  const root=group(parent,...xyz);parts.push(root);return root;
+ };
+ const snout=attach(h,0,-.62,1.226);
+ const jaw=loft([[-.493,.084,.073],[-.475,.207,.117],[-.431,.346,.16],[-.35,.448,.18],[-.19,.501,.211],[-.05,.418,.192],[.04,.19,.09]],28,.78);
+ obj(snout,jaw,cream,0,0,-.052,13,[.81,0,0,0]);
+ const bridge=loft([[-.03,.11,.075],[.119,.242,.166],[.241,.20,.16],[.289,.155,.089],[.34,.064,.03]],24);
+ obj(snout,bridge,cream,0,0,.098,13,[.67,0,0,0]);
+ const pad=loft([[-.205,.052,.058],[-.171,.196,.144],[-.098,.274,.19],[.01,.292,.218],[.132,.262,.173],[.191,.148,.096],[.202,.052,.023]],28,.82);
+ for(const s of [-1,1]){
+  obj(snout,pad,cream,s*.245,0,.101,13,[.92,0,0,0]);
+  const tip=attach(ears[s>0?1:0],s*.286,1.066,.026);
+  lock(tip,s,[-.051,-.071,.03],[.031,.336,.035],[.399,.58,-.062],.087,.061,0);
+  lock(tip,s,[.04,.006,.011],[.072,.322,.023],[.434,.358,-.011],.064,.046,0);
+  lock(tip,s,[-.11,-.078,.022],[.022,.201,.066],[.078,.525,.022],.058,.048,0);
+  const plume=attach(ears[s>0?1:0],s*.025,.248,.42);
+  lock(plume,s,[-.168,-.102,.012],[.053,.337,.05],[.259,.401,-.033],.094,.068,13,.59);
+  lock(plume,s,[-.173,-.136,.026],[.139,.244,.157],[.371,.139,.049],.098,.074,13,.75);
+  lock(plume,s,[-.144,-.137,.024],[.136,.041,.181],[.434,-.085,.065],.106,.064,13,.55);
+  const cheek=attach(h,s*1.291,-.541,.59);
+  lock(cheek,s,[-.224,.147,.03],[.398,-.05,.033],[.86,.383,-.22],.196,.21,14,.66);
+  lock(cheek,s,[-.213,.056,.178],[.488,.062,.03],[.685,-.445,-.149],.228,.204,14,.85);
+  lock(cheek,s,[-.571,-.096,.38],[.171,.117,.421],[.302,-.5,.18],.166,.137,13,.33);
+  // Side ruff sweeps out behind the forelegs. The lower bib stays on the chest.
+  const ruff=attach(cat.trunk,s*.874,1.902,.364);
+  lock(ruff,s,[-.269,.392,.063],[.704,-.872,.267],[1.124,-.38,.088],.322,.328,13,.48);
+  lock(ruff,s,[-.21,.217,.127],[.485,-.127,.376],[.823,-1.044,.195],.352,.282,13,.78);
+  lock(ruff,s,[-.319,.308,.42],[.377,-.831,.571],[.869,-.737,.387],.281,.273,13,.94);
+  lock(ruff,s,[-.381,.133,.673],[-.318,-.359,1.283],[.182,-.897,.813],.29,.217,8);
+  const bib=attach(cat.bib,s*.322,-.035,.679);
+  lock(bib,s,[-.134,.174,.018],[.204,-.123,.461],[.26,-.811,.193],.249,.169,8);
+ }
+ const fringe=attach(cat.bib,0,-.17,.736);
+ lock(fringe,1,[-.063,.161,.071],[.128,-.355,.452],[-.057,-.948,.175],.28,.207,8);
+ const noseZ=nose.position.z,mouthZ=mouth.position.z;
+ const hairs=face.whisk.flatMap(w=>w.children),base=hairs[0].paint.slice(0,3),warm=rgb(0xa29a90);
+ let lastCoat;
+ return coat=>{
+  if(lastCoat===coat)return;
+  lastCoat=coat;
+  const silver=1-ease(coat);
+  for(const ear of ears){ear.fluff.visible=silver<.999;ear.fluff.scale.setScalar(1-silver)}
+  for(const hair of hairs)for(let j=0;j<3;j++)hair.paint[j]=mix(base[j],warm[j],silver);
+  for(const p of parts){
+   p.visible=silver>.001;
+   p.scale.setScalar(silver);
+  }
+  nose.position.z=noseZ+.178*silver;
+  nose.scale.set(1+.37*silver,1+.27*silver,1);
+  mouth.position.z=mouthZ+.224*silver;
+  mouth.position.y=-.593-.085*silver;
+ };
 }
 function face(parent){
  const h=group(parent);const skin=obj(h,headGeo(),lite,0,0,0,3,[0,0,0,0],.024);
@@ -188,7 +260,7 @@ function face(parent){
    obj(jaw,loft([[-.104,.004,.008],[.006,.044,.03],[.045,.035,.026]],14),cream,s*.103,-.023,.021,1,[0,0,0,0],.005);
    stroke(mouth,dark,[[0,.057,.036],[s*.061,.003,.046],[s*.148,-.019,.035],[s*.224,.009,.018],[s*.269,.071,-.013]],.023);
  }
- return {h,eyes,ears,whisk,brows,mouth,jaw,skin};
+ return {h,eyes,ears,whisk,brows,mouth,jaw,skin,nose};
 }
 function torso(root){
  let trunk=group(root);
@@ -373,6 +445,7 @@ class Pet{
    this.tail=cord(this.scene,slate,[[.63,.38,-.42],[1.644,.42,-.354],[2.438,.85,-.207],[2.56,1.882,-.24]],
     t=>(.237+.229*rise(0,.56,t)-.088*t)*sqrt(1-pow(clamp((t-.798)/.202),2))+.004,.022,7,48,22,true);
    this.cat=torso(this.scene);this.face=face(this.scene);
+   this.trim=silverTrim(this.face,this.cat);
    this.arms=[arm(this.scene,-1),arm(this.scene,1)];
    this.magic=magic(this.scene);
    this.idleEffects=companions(this.scene);
@@ -786,6 +859,7 @@ class Pet{
   const lift=(settings.offsetY||0)*view;cam.top+=lift;cam.bottom+=lift;
   const slide=(settings.offsetX||0)*view*aspect;cam.left-=slide;cam.right-=slide;cam.updateProjectionMatrix();
   let dir=V(sin(yaw)*cos(pitch),sin(pitch),cos(yaw)*cos(pitch));cam.position.copy(focus).addScaledVector(dir,19);cam.lookAt(focus);cam.updateMatrixWorld();
+  this.trim(this.coat);
   this.scene.updateMatrixWorld(true);
   const vp=new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
   const params=[...vp.elements,...dir.toArray(),view,w,h,t,this.dark,...this.arms.flatMap(a=>[...a.palm.position.toArray(),1]),...this.headAt.toArray(),this.coat];

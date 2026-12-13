@@ -183,17 +183,35 @@ test('a visiting companion triggers one sneeze, then leaves', () => {
   assert.equal(pet.magic.friend.body.visible, false);
 });
 
-test('coat changes only the palette selector and preserves the current pose', () => {
-  const pet = new Pet();
-  pet.simulate(0.5);
-  const original = pet.draw(0.5, 800, 600);
-  for (const coat of [1, 2, 0]) {
+test('silver-only shaping changes the visible coat but not the animated pose', () => {
+  const pet = new Pet({ seed: 9 });
+  const t = 0.5;
+  pet.m.down('KeyJ', 0.32);
+  pet.simulate(t);
+  const anchors = [
+    pet.face.h, ...pet.face.ears, ...pet.face.eyes, pet.cat.trunk,
+    ...pet.arms.map(a => a.palm), pet.tail, pet.magic.friend.body
+  ];
+  const pose = () => anchors.map(n => [
+    n.visible, ...n.position.toArray(), ...n.quaternion.toArray(), ...n.scale.toArray()
+  ]);
+  const silhouette = draw => draw.cmd.map(d => [d.geo.id, d.flags, ...d.data]);
+  const originalPose = pose();
+  const motionState = [pet.m.hitSerial, ...pet.m.held.keys(), pet.idleAct];
+  const make = coat => {
     pet.coat = coat;
-    const { params, cmd } = pet.draw(0.5, 800, 600);
-    assert.equal(params[35], coat);
-    assert.deepEqual(params.slice(0, 35), original.params.slice(0, 35));
-    assert.deepEqual(cmd.map(d => d.data), original.cmd.map(d => d.data));
-  }
+    const draw = pet.draw(t, 800, 600);
+    assert.equal(draw.params[35], coat);
+    assert.deepEqual(pose(), originalPose);
+    assert.deepEqual([pet.m.hitSerial, ...pet.m.held.keys(), pet.idleAct], motionState);
+    return draw;
+  };
+  const silver = make(0), apricot = make(1), berry = make(2);
+  assert.deepEqual(silver.params.slice(0, 35), apricot.params.slice(0, 35));
+  assert.deepEqual(apricot.params.slice(0, 35), berry.params.slice(0, 35));
+  assert.deepEqual(silhouette(apricot), silhouette(berry));
+  assert.ok(silver.geo.size > apricot.geo.size, 'silver ruff must have visible geometry');
+  assert.deepEqual(silhouette(make(0)), silhouette(silver), 'switching back restores the silver sculpt');
 });
 
 test('sampled demo poses have finite buffers, valid indices and fit the frame', () => {
