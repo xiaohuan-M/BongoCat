@@ -163,6 +163,16 @@ function lock(parent,side,a,b,c,w,d,material=13,tone=0){
  });
  obj(parent,mesh,material===0?0x5c5764:cream,0,0,0,material,[tone,0,0,7]);
 }
+// Sections run from the buried root to the swept tip (x, y, z, width, depth).
+// Keep each lock broad where it leaves the collar and flatten its exposed
+// edge against the next lock. The existing groom follows the tipward UVs.
+function bibLock(parent,side,sections){
+ const mesh=grid(16,sections.length-1,(u,t,j)=>{
+  const [x,y,z,w,d]=sections[j],across=-sin(TAU*u);
+  return [side*x+w*across,y,z+d*(cos(TAU*u)-.3*side*across)];
+ });
+ obj(parent,mesh,cream,0,0,0,8,[0,0,0,7]);
+}
 // Silver-only detail, drawn on the existing head, ear and chest pivots.
 // No pose or hit-test node needs to know about the extra volume.
 function silverTrim(face,cat){
@@ -198,10 +208,22 @@ function silverTrim(face,cat){
   lock(ruff,s,[-.319,.308,.42],[.377,-.831,.571],[.869,-.737,.387],.281,.273,13,.94);
   lock(ruff,s,[-.381,.133,.673],[-.318,-.359,1.283],[.182,-.897,.813],.29,.217,8);
   const bib=attach(cat.bib,s*.322,-.035,.679);
-  lock(bib,s,[-.134,.174,.018],[.204,-.123,.461],[.26,-.811,.193],.249,.169,8);
+  bibLock(bib,s,[
+   [.069,.364,-.036,.02,.02],[.073,.242,.076,.229,.17],
+   [.092,.127,.175,.317,.277],[.127,-.027,.249,.351,.283],
+   [.162,-.182,.34,.339,.257],[.188,-.357,.376,.297,.207],
+   [.193,-.505,.356,.218,.153],[.171,-.626,.298,.136,.097],
+   [.121,-.718,.241,.069,.055],[.048,-.813+.032*s,.207,.004,.004]
+  ]);
  }
  const fringe=attach(cat.bib,0,-.17,.736);
- lock(fringe,1,[-.063,.161,.071],[.128,-.355,.452],[-.057,-.948,.175],.28,.207,8);
+ bibLock(fringe,1,[
+  [-.022,.274,.003,.031,.03],[-.015,.181,.137,.271,.158],
+  [.001,.052,.211,.384,.188],[.038,-.112,.284,.403,.193],
+  [.037,-.267,.308,.37,.175],[.014,-.421,.292,.307,.153],
+  [-.032,-.568,.263,.211,.132],[-.058,-.703,.225,.124,.099],
+  [-.056,-.824,.189,.056,.051],[-.028,-.928,.157,.004,.004]
+ ]);
  const noseZ=nose.position.z,mouthZ=mouth.position.z;
  const hairs=face.whisk.flatMap(w=>w.children),base=hairs[0].paint.slice(0,3),warm=rgb(0xa29a90);
  let lastCoat;
