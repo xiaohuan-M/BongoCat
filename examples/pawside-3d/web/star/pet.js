@@ -152,7 +152,7 @@ function ear(head,side){
 }
 // One tapered lock swept along a quadratic spine. The width follows its bend;
 // the depth is independent so overlapping layers still read from the side.
-function lock(parent,side,a,b,c,w,d,material=13,tone=0){
+function lock(parent,side,a,b,c,w,d,material=13,tone=0,color=cream){
  const mesh=grid(12,12,(u,t)=>{
   const bend=i=>a[i]*(1-t)**2+2*b[i]*t*(1-t)+c[i]*t*t;
   const slope=i=>(b[i]-a[i])*(1-t)+(c[i]-b[i])*t;
@@ -161,7 +161,7 @@ function lock(parent,side,a,b,c,w,d,material=13,tone=0){
   const across=w*radius*sin(TAU*u)/max(.001,length);
   return [side*bend(0)+dy*across,bend(1)-dx*across,bend(2)+d*radius*cos(TAU*u)];
  });
- obj(parent,mesh,material===0?0x5c5764:cream,0,0,0,material,[tone,0,0,7]);
+ obj(parent,mesh,color,0,0,0,material,[tone,0,0,7]);
 }
 // Sections run from the buried root to the swept tip (x, y, z, width, depth).
 // Keep each lock broad where it leaves the collar and flatten its exposed
@@ -190,9 +190,10 @@ function silverTrim(face,cat){
  for(const s of [-1,1]){
   obj(snout,pad,cream,s*.245,0,.101,13,[.92,0,0,0]);
   const tip=attach(ears[s>0?1:0],s*.286,1.066,.026);
-  lock(tip,s,[-.051,-.071,.03],[.031,.336,.035],[.399,.58,-.062],.087,.061,0);
-  lock(tip,s,[.04,.006,.011],[.072,.322,.023],[.434,.358,-.011],.064,.046,0);
-  lock(tip,s,[-.11,-.078,.022],[.022,.201,.066],[.078,.525,.022],.058,.048,0);
+  // Warm guard hairs over the charcoal undercoat; keep the inner wisp in shade.
+  lock(tip,s,[-.051,-.071,.03],[.031,.336,.035],[.399,.58,-.062],.087,.061,0,0,0x887477);
+  lock(tip,s,[.04,.006,.011],[.072,.322,.023],[.434,.358,-.011],.064,.046,0,0,0x796970);
+  lock(tip,s,[-.11,-.078,.022],[.022,.201,.066],[.078,.525,.022],.058,.048,0,0,0x665d6a);
   const plume=attach(ears[s>0?1:0],s*.025,.248,.42);
   lock(plume,s,[-.168,-.102,.012],[.053,.337,.05],[.259,.401,-.033],.094,.068,13,.59);
   lock(plume,s,[-.173,-.136,.026],[.139,.244,.157],[.371,.139,.049],.098,.074,13,.75);
